@@ -9,6 +9,10 @@ const MAX_PACKAGE = 32 * 1024 * 1024
 const MAX_UNPACKED = 64 * 1024 * 1024
 const MAX_FILES = 64
 const CHUNK = 192 * 1024
+// Thumbnails the client derived, kept in this plugin's own tenant storage: a version's picture never changes.
+const THUMB_MAX = 64 * 1024
+const THUMB_BATCH = 8
+const thumbKey = id => `thumbs/${versionId(id)}.webp`
 const prepared = new Map()
 function remember(id, bytes) {
   const now = Date.now()
@@ -112,8 +116,22 @@ function mimeOf(bytes) {
   fail('unsupported-image', 'The theme image is not a supported raster image.')
 }
 
+// The catalogue snapshot: the whole official catalogue read here, page by page, trimmed to what the gallery shows,
+// and kept in memory (public data, the same for every tenant) and in the caller's plugin storage across restarts.
+// The client shows the snapshot at once and swaps in a new one only when a full scan has finished.
+const SNAPSHOT_KEY = 'catalogue/snapshot.json'
+const SNAPSHOT_PART = 500
+const FRESH_MS = 10 * 60_000
+let snapshotMemory
+let scanning
+/** Forgets the snapshot kept in memory (storage keeps its own). */
+export function forgetSnapshot() { snapshotMemory = undefined; scanning = undefined }
+const slimColors = ({ background, panel, panelAlt, accent, text, muted } = {}) => ({ background, panel, panelAlt, accent, text, muted })
+const slim = item => ({ id: item.id, themeId: item.themeId, slug: item.slug, name: item.name, authorDisplayName: item.authorDisplayName, license: item.license, version: item.version, applyCompatible: item.applyCompatible === true, downloadCount: item.downloadCount, favoriteCount: item.favoriteCount, displayMeta: { appearance: item.displayMeta?.appearance, colors: slimColors(item.displayMeta?.colors) } })
+const validSnapshot = value => record(value) && Array.isArray(value.items) && Number.isSafeInteger(value.syncedAt) && typeof value.version === 'string' && value.items.every(item => record(item) && typeof item.id === 'string' && ID.test(item.id))
+
 /** web is the host's caller-bound web port; no direct networking or arbitrary URL input. */
-export function createGalleryServer(web) {
+export function createGalleryServer(web, storage) {
   async function get(url, binary = false) {
     if (!web) fail('unavailable', 'The host web port is not available.')
     const answer = await web[binary ? 'fetch-bytes' : 'fetch']({ url })
@@ -129,7 +147,76 @@ export function createGalleryServer(web) {
     if (value.truncated || typeof value.text !== 'string' || value.text.length > 2 * 1024 * 1024) fail('truncated-source', 'Dream metadata was truncated or oversized.')
     return parse(value.text, 'Dream metadata')
   }
+  async function scanAll() {
+    const seen = new Map()
+    let total
+    for (let offset = 0; total === undefined || offset < total; offset += 48) {
+      const page = await get(`${API}?limit=48&offset=${offset}`)
+      if (!record(page) || !Array.isArray(page.items) || !Number.isSafeInteger(page.total) || page.total < 0) fail('invalid-source', 'DreamSkin returned an invalid catalogue page.')
+      if (total !== undefined && page.total !== total) fail('catalogue-changed', 'The DreamSkin catalogue changed during the scan; try again.')
+      total = page.total
+      if (page.items.length !== Math.min(48, total - offset)) fail('catalogue-incomplete', 'A DreamSkin catalogue page was incomplete; try again.')
+      for (const item of page.items) {
+        if (!record(item) || typeof item.id !== 'string' || !ID.test(item.id) || seen.has(item.id)) fail('invalid-source', 'The DreamSkin catalogue has a duplicate or invalid version.')
+        seen.set(item.id, slim(item))
+      }
+    }
+    const items = [...seen.values()]
+    return { items, total, syncedAt: Date.now(), version: sha(Buffer.from(JSON.stringify(items))).slice(0, 16) }
+  }
+  async function remembered() {
+    if (snapshotMemory || !storage) return snapshotMemory
+    const answer = await storage.get({ key: SNAPSHOT_KEY }).catch(() => undefined)
+    const value = answer?.outcome === 'done' && answer.value?.found ? answer.value.value : undefined
+    if (validSnapshot(value)) snapshotMemory = value
+    return snapshotMemory
+  }
+  function partOf(snapshot, part) {
+    const parts = Math.max(1, Math.ceil(snapshot.items.length / SNAPSHOT_PART))
+    if (!Number.isSafeInteger(part) || part < 0 || part >= parts) fail('invalid-part', 'The snapshot part is outside the snapshot.')
+    return { version: snapshot.version, syncedAt: snapshot.syncedAt, total: snapshot.items.length, part, parts, items: snapshot.items.slice(part * SNAPSHOT_PART, (part + 1) * SNAPSHOT_PART) }
+  }
   return {
+    /** The kept snapshot, without asking DreamSkin; { empty: true } before the first scan. */
+    async snapshot({ part = '0' } = {}) {
+      const kept = await remembered()
+      return kept ? { ...partOf(kept, Number(part)), stale: Date.now() - kept.syncedAt > FRESH_MS } : { empty: true }
+    },
+    /** Scans the official catalogue unless the kept snapshot is fresh (or force), keeps it, and answers its first part. */
+    async refresh({ force = 'false' } = {}) {
+      const kept = await remembered()
+      if (kept && force !== 'true' && Date.now() - kept.syncedAt <= FRESH_MS) return { ...partOf(kept, 0), stale: false }
+      scanning ??= scanAll().then(async next => {
+        snapshotMemory = next
+        if (storage) await storage.put({ key: SNAPSHOT_KEY, value: next }).catch(() => undefined)
+        return next
+      }).finally(() => { scanning = undefined })
+      return { ...partOf(await scanning, 0), stale: false }
+    },
+    async thumbs({ ids }) {
+      const list = String(ids ?? '').split(',').filter(Boolean)
+      if (list.length === 0 || list.length > THUMB_BATCH || new Set(list).size !== list.length) fail('invalid-ids', `Ask for 1–${THUMB_BATCH} distinct versions.`)
+      list.forEach(versionId)
+      const found = {}
+      const missing = []
+      for (const id of list) {
+        const answer = storage ? await storage.read({ key: thumbKey(id) }) : undefined
+        const value = answer?.outcome === 'done' ? answer.value : undefined
+        if (value?.found === true && value.next === null && Number.isSafeInteger(value.bytes) && value.bytes > 0 && value.bytes <= THUMB_MAX && typeof value.data === 'string') found[id] = value.data
+        else missing.push(id)
+      }
+      return { found, missing }
+    },
+    async 'store-thumb'({ id, bytes }) {
+      versionId(id)
+      if (!storage) fail('unavailable', 'The host storage port is not available.')
+      const data = Buffer.from(String(bytes ?? ''), 'base64')
+      if (data.length === 0 || data.length > THUMB_MAX || data.toString('base64') !== bytes) fail('invalid-thumb', `A thumbnail is canonical base64 of at most ${THUMB_MAX} bytes.`)
+      if (mimeOf(data) !== 'image/webp') fail('invalid-thumb', 'A thumbnail must be WebP.')
+      const answer = await storage.write({ key: thumbKey(id), data: bytes })
+      if (answer?.outcome !== 'done') fail('storage-unavailable', `The thumbnail could not be kept (${answer?.outcome ?? 'no answer'}).`)
+      return { stored: true }
+    },
     async read({ id, offset }) { return chunk(`install:${versionId(id)}`, offset) },
     async 'read-preview'({ id, offset }) { return chunk(`preview:${versionId(id)}`, offset) },
     async catalogue({ offset = 0, limit = 48 } = {}) {
@@ -203,7 +290,7 @@ export function protocol() {
   const operation = fields => ({ effect: 'read', limit: 'small', body: body(fields), result })
   const run = method => async (input, { ports }) => {
     try {
-      const json = JSON.stringify(await createGalleryServer(ports.web)[method](input))
+      const json = JSON.stringify(await createGalleryServer(ports.web, ports.storage)[method](input))
       if (Buffer.byteLength(json) > 900 * 1024) fail('too-large', 'The result exceeds the wire budget; use a smaller catalogue page.')
       return { outcome: 'succeeded', body: { json } }
     }
@@ -213,7 +300,7 @@ export function protocol() {
     }
   }
   return {
-    contract: { name: 'skin-gallery', major: 1, operations: { catalogue: operation({ offset: field('string'), limit: field('string') }), preview: operation({ id: field('text') }), prepare: operation({ id: field('text') }), read: operation({ id: field('text'), offset: field('string') }), 'read-preview': operation({ id: field('text'), offset: field('string') }) } },
-    handlers: { catalogue: run('catalogue'), preview: run('preview'), prepare: run('prepare'), read: run('read'), 'read-preview': run('read-preview') },
+    contract: { name: 'skin-gallery', major: 1, operations: { catalogue: operation({ offset: field('string'), limit: field('string') }), preview: operation({ id: field('text') }), prepare: operation({ id: field('text') }), snapshot: operation({ part: field('string') }), refresh: operation({ force: field('string') }), thumbs: operation({ ids: field('string') }), 'store-thumb': { effect: 'commit', limit: 'input', body: body({ id: field('text'), bytes: field('string') }), result }, read: operation({ id: field('text'), offset: field('string') }), 'read-preview': operation({ id: field('text'), offset: field('string') }) } },
+    handlers: { catalogue: run('catalogue'), preview: run('preview'), prepare: run('prepare'), snapshot: run('snapshot'), refresh: run('refresh'), thumbs: run('thumbs'), 'store-thumb': run('store-thumb'), read: run('read'), 'read-preview': run('read-preview') },
   }
 }

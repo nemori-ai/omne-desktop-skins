@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createHash } from 'node:crypto'
 import { deflateRawSync } from 'node:zlib'
-import { API, createGalleryServer, protocol, unpackZip } from '../gallery/server/protocol.js'
+import { API, createGalleryServer, forgetSnapshot, protocol, unpackZip } from '../gallery/server/protocol.js'
 
 const id = 'ver_0123456789abcdef'
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -107,7 +107,7 @@ test('web failure, truncation and redirects are explicit errors', async () => {
 test('protocol has explicit error envelope, plain JSON wire and read-only operations', async () => {
   const p = protocol(), f = fixture()
   assert.equal(p.contract.name,'skin-gallery')
-  for (const op of Object.values(p.contract.operations)) assert.equal(op.effect,'read')
+  for (const [name, op] of Object.entries(p.contract.operations)) assert.equal(op.effect, name === 'store-thumb' ? 'commit' : 'read', name)
   const answer = await p.handlers.catalogue({offset:'0',limit:'48'},{ports:{web:f.web}})
   assert.equal(answer.outcome,'succeeded'); assert.equal(JSON.parse(answer.body.json).total,1001)
   const error = await p.handlers.prepare({id:'../bad'},{ports:{web:f.web}})
@@ -124,4 +124,94 @@ test('prepare permits explicit personal use but stops unknown and reserved right
   }
   const personal = fixture({ metaChange: item => { item.license = 'LicenseRef-Personal-Use-Only' } })
   assert.equal((await personal.server.prepare({ id })).credits.useCategory, 'personal')
+})
+
+function memoryStorage() {
+  const kept = new Map()
+  const calls = []
+  return {
+    kept, calls,
+    async read({ key }) { calls.push(['read', key]); const data = kept.get(key); return { outcome: 'done', value: data === undefined ? { found: false } : { found: true, data, next: null, bytes: Buffer.from(data, 'base64').length } } },
+    async write({ key, data }) { calls.push(['write', key]); kept.set(key, data); return { outcome: 'done', value: { bytes: Buffer.from(data, 'base64').length } } },
+  }
+}
+const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(16)])
+
+test('thumbnails are kept in tenant storage by version and read back in batches', async () => {
+  const storage = memoryStorage()
+  const server = createGalleryServer(undefined, storage)
+  const other = 'ver_aaaabbbbccccdddd'
+  assert.deepEqual(await server.thumbs({ ids: `${id},${other}` }), { found: {}, missing: [id, other] })
+  assert.deepEqual(await server['store-thumb']({ id, bytes: webp.toString('base64') }), { stored: true })
+  assert.deepEqual([...storage.kept.keys()], [`thumbs/${id}.webp`])
+  assert.deepEqual(await server.thumbs({ ids: `${id},${other}` }), { found: { [id]: webp.toString('base64') }, missing: [other] })
+})
+
+test('thumbnail writes take only canonical small WebP under a valid version id', async () => {
+  const storage = memoryStorage()
+  const server = createGalleryServer(undefined, storage)
+  await assert.rejects(server['store-thumb']({ id: '../evil', bytes: webp.toString('base64') }), { code: 'invalid-id' })
+  await assert.rejects(server['store-thumb']({ id, bytes: Buffer.from([255, 216, 255, 0]).toString('base64') }), { code: 'invalid-thumb' })
+  await assert.rejects(server['store-thumb']({ id, bytes: Buffer.alloc(70 * 1024).toString('base64') }), { code: 'invalid-thumb' })
+  await assert.rejects(server['store-thumb']({ id, bytes: `${webp.toString('base64')}\n` }), { code: 'invalid-thumb' })
+  await assert.rejects(server.thumbs({ ids: Array.from({ length: 9 }, (_, n) => `ver_0000000${n}`).join(',') }), { code: 'invalid-ids' })
+  assert.equal(storage.calls.filter(([kind]) => kind === 'write').length, 0)
+})
+
+test('without storage, every thumbnail is reported missing rather than failing', async () => {
+  assert.deepEqual(await createGalleryServer(undefined, undefined).thumbs({ ids: id }), { found: {}, missing: [id] })
+})
+
+function catalogueWeb(count, { changeAt } = {}) {
+  let total = count
+  const calls = []
+  const item = n => ({ id: `ver_${String(n).padStart(8, '0')}`, name: `Theme ${n}`, authorDisplayName: 'A', license: 'MIT', version: '1', applyCompatible: true, downloadCount: n, displayMeta: { appearance: 'dark', colors: { accent: '#ff0000', background: '#000000', extra: 'dropped' } }, packageSha256: 'x'.repeat(64) })
+  return {
+    calls,
+    async fetch({ url }) {
+      calls.push(url)
+      const offset = Number(new URL(url).searchParams.get('offset'))
+      if (changeAt !== undefined && offset >= changeAt) total = count + 1
+      const items = Array.from({ length: Math.max(0, Math.min(48, count - offset)) }, (_, i) => item(offset + i))
+      return { outcome: 'done', value: { finalUrl: url, text: JSON.stringify({ items, total }), truncated: false } }
+    },
+  }
+}
+const storageWithData = () => {
+  const kept = new Map()
+  return { kept, async get({ key }) { return { outcome: 'done', value: kept.has(key) ? { found: true, value: kept.get(key) } : { found: false } } }, async put({ key, value }) { kept.set(key, value); return { outcome: 'done', value: {} } }, async read() { return { outcome: 'done', value: { found: false } } } }
+}
+
+test('refresh scans the whole catalogue once, keeps a trimmed snapshot and serves it in versioned parts', async () => {
+  forgetSnapshot()
+  const web = catalogueWeb(1100)
+  const storage = storageWithData()
+  const server = createGalleryServer(web, storage)
+  assert.deepEqual(await server.snapshot({ part: '0' }), { empty: true })
+  const first = await server.refresh({ force: 'false' })
+  assert.equal(web.calls.length, Math.ceil(1100 / 48))
+  assert.equal(first.total, 1100); assert.equal(first.parts, 3); assert.equal(first.items.length, 500)
+  assert.equal(first.items[0].displayMeta.colors.extra, undefined)
+  assert.equal(first.items[0].packageSha256, undefined)
+  const third = await server.snapshot({ part: '2' })
+  assert.equal(third.version, first.version); assert.equal(third.items.length, 100)
+  assert.deepEqual(storage.kept.get('catalogue/snapshot.json').items.length, 1100)
+  // Fresh: a second refresh answers from memory without asking DreamSkin.
+  await server.refresh({ force: 'false' })
+  assert.equal(web.calls.length, Math.ceil(1100 / 48))
+  // A restart keeps the snapshot in storage.
+  forgetSnapshot()
+  const again = await createGalleryServer(web, storage).snapshot({ part: '0' })
+  assert.equal(again.version, first.version); assert.equal(again.stale, false)
+})
+
+test('a catalogue that changes during a scan, or a bad part, is an error and the kept snapshot stays', async () => {
+  forgetSnapshot()
+  const storage = storageWithData()
+  const good = await createGalleryServer(catalogueWeb(100), storage).refresh({ force: 'true' })
+  await assert.rejects(createGalleryServer(catalogueWeb(100, { changeAt: 48 }), storage).refresh({ force: 'true' }), { code: 'catalogue-changed' })
+  const kept = await createGalleryServer(undefined, storage).snapshot({ part: '0' })
+  assert.equal(kept.version, good.version)
+  await assert.rejects(createGalleryServer(undefined, storage).snapshot({ part: '9' }), { code: 'invalid-part' })
+  forgetSnapshot()
 })

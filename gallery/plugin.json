@@ -4,10 +4,10 @@
   "summary": "Browse, preview and install Dream skins under Assets → Skins.",
   "client": {
     "needs": ["skin-gallery/v1", "assets/v1", "identity/v1"],
-    "members": [{ "point": "assets.category", "key": "skin", "id": "skin-gallery", "rank": 50, "module": "client/gallery.js", "export": "gallery" }]
+    "members": [{ "point": "assets.category", "key": "skin", "id": "skin-gallery", "rank": -10, "module": "client/gallery.js", "export": "gallery" }]
   },
   "server": {
-    "needs": ["web"],
+    "needs": ["web", "storage"],
     "members": [{ "point": "access.protocols", "key": "skin-gallery/v1", "module": "server/protocol.js", "export": "protocol" }]
   }
 }

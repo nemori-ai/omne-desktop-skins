@@ -1,6 +1,5 @@
 import { facetsOf } from './catalogue.js'
 
-const PAGE = 48
 const MAX_IMAGE = 32 * 1024 * 1024
 export const COLORS = { red: '红', orange: '橘', yellow: '黄', green: '绿', cyan: '青', blue: '蓝', purple: '紫', pink: '粉', neutral: '黑白灰' }
 
@@ -10,27 +9,6 @@ export async function ask(port, operation, body) {
   const payload = JSON.parse(answer.body.json)
   if (payload.error) throw new Error(payload.error.message ?? payload.error.code ?? 'DreamSkin 服务失败')
   return payload
-}
-
-/** Full upstream pagination. Changes during a scan are visible rather than presented as a full catalogue. */
-export async function communityDirectory(port, { changed = () => {}, cancelled = () => false } = {}) {
-  const seen = new Map()
-  let total
-  for (let offset = 0; total === undefined || offset < total; offset += PAGE) {
-    if (cancelled()) return
-    const response = await ask(port, 'catalogue', { offset: String(offset), limit: String(PAGE) })
-    if (cancelled()) return
-    if (!Number.isSafeInteger(response.total) || response.total < 0 || !Array.isArray(response.items)) throw new Error('DreamSkin 返回了无效的目录页')
-    if (total !== undefined && total !== response.total) throw new Error('DreamSkin 目录在同步期间已变化，请重试')
-    total = response.total
-    if (response.items.length !== Math.min(PAGE, total - offset)) throw new Error('DreamSkin 目录页不完整，请重试')
-    for (const item of response.items) {
-      if (typeof item?.id !== 'string' || !item.id || seen.has(item.id)) throw new Error('DreamSkin 目录出现重复或无效版本，请重试')
-      seen.set(item.id, item)
-    }
-    changed([...seen.values()], total)
-  }
-  return [...seen.values()]
 }
 
 export const facets = item => item.preset ? facetsOf({ ...item, displayMeta: { colors: item.palette, appearance: item.appearance } }) : facetsOf(item)
