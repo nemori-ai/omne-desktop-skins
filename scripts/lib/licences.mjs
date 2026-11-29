@@ -46,3 +46,12 @@ export function licenceOf(declared) {
   const known = REFUSED.find(([pattern]) => pattern.test(words.replace(/^licenseref /u, '')))
   return { refused: known === undefined ? 'is not a licence this repository can read' : known[1] }
 }
+
+/** Gallery installs into the viewer's own tenant; this is not a grant to redistribute. */
+export function galleryUseOf(declared) {
+  const terms = licenceOf(declared)
+  if (terms.spdx) return terms.nonCommercial ? 'non-commercial' : 'open'
+  const words = String(declared ?? '').trim().toLowerCase().replace(/[\s_-]+/gu, ' ')
+  if (/^(?:licenseref )?(?:personal use(?: only)?|own use(?: only)?|private (?:local )?use(?: only)?|仅限个人使用|仅供自用)$/u.test(words)) return 'personal'
+  return 'preview'
+}

@@ -94,6 +94,10 @@ npm run dream -- --check-catalogue                 # 把全部社区主题的调
 转换结果写到 `local-skins/<name>/`（git 忽略），NOTICE 与 credits 里写着发布者、声明的许可和来源包的 sha256，
 仅供自用；在 OMNE 里用 `OmneExtensions publish`（dir = `local-skins/<name>/package` 的绝对路径）穿上。需要 Python 3 与 Pillow。
 
+## Dream 皮肤商城插件
+
+在现有「资产 → 皮肤」页里浏览完整的 DreamSkin 社区目录与仓库预设、搜索、筛选、预览和直接安装。图库不取代原有皮肤管理，不需要用户安装 Python，也不需要修改宿主。构建、安装、许可说明和验证方式见 [GALLERY.md](GALLERY.md)。
+
 ## 给 agent 用：按偏好批量安装
 
 把这个仓库的地址交给 OMNE 里的 agent，说出想要什么（「装 5 套暗色蓝调的」「有猫的」「这几个 dreamskin 链接」），它按
@@ -118,18 +122,7 @@ npm run dream -- --check-catalogue                 # 把全部社区主题的调
 | 对话页背景 | 宫殿昼夜 + 两位女仆 | 主题背景图，纱在阅读栏最浓，空页右下角是口号 |
 | Agent 的形象、随身入口 | Q 版鲸鱼娘（按忙闲换表情） | 从画面里最有内容的地方裁出的圆形徽章，干活时起伏 |
 
-### 为什么不是一个可视化的皮肤库页面
-
-以当前客户端实测（每个点发一个探针插件，看 `OmneExtensions show` 里客户端的回答）：
-
-- 「资产」页的 `assets.category-page`（一类资产自己的页）、`assets.category`（列表上方）、`assets.holding`（详情），以及
-  `notification.inbox-sections`、`usage.widget`、`session.dock`、`session.side`、`session.status`、`shell.actions` 都答
-  `the point takes no drawing`：不收插件代码。`impact` 对它们报 in effect，要到客户端加载时才被拒。
-- 收插件代码的有 `shell.part-render`（开放 render 的部件）、`shell.icon`、`shell.piece`、`session.tool-call`。插件画法拿到
-  `{ React, ui, shell: { navigate, toast, scope }, files }`；同源 `fetch` 可用，外网（`api.dreamskin.cc`）被 CSP 挡住。
-- 插件不能发布资产：客户端画法没有这个能力，借给服务端插件的口（`plugin.ports`）只有 `notifications`。
-
-所以挑选和安装由 agent 做。宿主哪天让类别页收插件画法、给插件一个发布皮肤的口，这套命令就是那个页面的后端。
+旧版客户端并不支持这个页面接入，当时只能由 Agent 选和安装。当前实现通过客户端 `assets.category` 的 `skin` 插槽扩展原生页面，使用正式资产协议安装；社区资源由插件服务端从官方源按需取回。上述 Agent 工作流仍然保留。
 
 ## validate 查什么
 

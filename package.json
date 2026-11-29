@@ -1,6 +1,6 @@
 {
   "name": "omne-desktop-skins",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Skins for the OMNE desktop client: one directory per skin, each published as an OMNE skin extension.",
   "license": "SEE LICENSE IN LICENSE",
@@ -15,6 +15,9 @@
     "new": "node scripts/new-skin.mjs",
     "sync-contract": "node scripts/sync-contract.mjs",
     "dream": "node scripts/import-dream-skin.mjs",
-    "art": "node scripts/fetch-art.mjs"
+    "art": "node scripts/fetch-art.mjs",
+    "gallery:build": "node scripts/build-gallery.mjs",
+    "gallery:audit": "node scripts/audit-gallery.mjs",
+    "gallery:e2e": "node scripts/test-gallery-desktop.mjs"
   }
 }
