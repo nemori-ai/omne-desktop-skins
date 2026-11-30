@@ -79,7 +79,7 @@ function tokens() {
 
 const quoted = /['"]([^'"]+)['"]/u
 
-/** Every definePart({...}) in the sources: its name, the layers it opens and the part it is within. */
+/** Every definePart({...}) in the sources: its name, the layers it opens, the part it is within and when it is drawn. */
 function parts() {
   const found = new Map()
   const files = tracked('packages/**/src/**/*.ts', 'packages/**/src/**/*.tsx', 'apps/**/src/**/*.ts', 'apps/**/src/**/*.tsx')
@@ -93,11 +93,13 @@ function parts() {
       if (name === undefined || depths === undefined) continue
       const within = body.match(/within:\s*['"]([^'"]+)['"]/u)?.[1] ?? null
       const label = body.match(/label:\s*['"]([^'"]+)['"]/u)?.[1] ?? ''
+      const when = body.match(/when:\s*['"]([^'"]+)['"]/u)?.[1]
       found.set(name, {
         name,
         label,
         within,
         depths: Array.from(depths.matchAll(new RegExp(quoted, 'gu')), each => each[1]),
+        ...(when === undefined ? {} : { when }),
         from: path,
       })
     }

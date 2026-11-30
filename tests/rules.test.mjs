@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, describe, it } from 'node:test'
 import { checkSkin } from '../scripts/lib/check-skin.mjs'
-import { carriedFault, fileRefs, imageFault, manifestFaults, styleFault, tokensFault, valueFault } from '../scripts/lib/rules.mjs'
+import { carriedFault, fileRefs, imageFault, manifestFaults, styleFault, tokensFault, unreachedFault, unsizedFault, valueFault } from '../scripts/lib/rules.mjs'
 
 const contract = {
   tokens: ['--omne-accent', '--omne-surface-page'],
@@ -49,6 +49,30 @@ describe('tokens and style', () => {
     assert.match(styleFault('session.composer', { pressed: {} }, contract), /not one of/u)
     assert.match(styleFault('session.composer', { base: { '--omne-accent': '#fff' } }, contract), /is a token/u)
     assert.match(styleFault('session.composer', { base: { Color: 'red' } }, contract), /not the name of a property/u)
+  })
+})
+
+describe('places a skin never reaches, and sizes that do not move', () => {
+  const parts = [
+    { name: 'shell.app', within: null, depths: ['tokens', 'style'] },
+    { name: 'shell.gate', within: 'shell.app', depths: ['tokens', 'style'], when: '没登录时' },
+    { name: 'identity.login', within: 'shell.gate', depths: ['tokens', 'style'] },
+    { name: 'shell.sidebar', within: 'shell.app', depths: ['tokens', 'style'], when: '登录之后' },
+  ]
+  it('tells a member on a part drawn only while nobody is signed in, or inside one', () => {
+    assert.match(unreachedFault('shell.gate', parts), /never takes effect/u)
+    assert.match(unreachedFault('identity.login', parts), /shell\.gate: 没登录时/u)
+    assert.equal(unreachedFault('shell.sidebar', parts), null)
+    assert.equal(unreachedFault('shell.nowhere', parts), null)
+  })
+  it('tells fixed lengths in a part style, but not hairlines, pills, shadows or lengths scaled by the size', () => {
+    assert.match(unsizedFault('background', 'file(art/bow.webp) center top 2px / 86px 40px no-repeat'), /86px, 40px/u)
+    assert.match(unsizedFault('padding-top', 'calc(var(--spacing) * 3 + 34px)'), /34px/u)
+    assert.equal(unsizedFault('padding-top', 'calc(var(--spacing) * 3 + var(--omne-size) * 34px)'), null)
+    assert.equal(unsizedFault('background', 'file(a.webp) left calc(var(--omne-size) * 4px) top / calc(var(--omne-size) * 60px) auto'), null)
+    assert.equal(unsizedFault('border', '1.5px solid #fff'), null)
+    assert.equal(unsizedFault('border-radius', '999px'), null)
+    assert.equal(unsizedFault('box-shadow', '0 8px 24px rgb(0 0 0 / 16%)'), null)
   })
 })
 

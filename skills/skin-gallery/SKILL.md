@@ -11,7 +11,7 @@ the person's choice on that page; you cannot switch the worn skin.
 
 Every converted skin changes the same places the repository's most complete skin (`deepseek-skin`) does: the app's
 colours, the sidebar as a band of the theme with its picture at the foot, the selected rows, the new-session button,
-the header, the composer, the login gate, the conversation backdrop, and the figure of the agent and the floating
+the header, the composer, the conversation backdrop, and the figure of the agent and the floating
 companion as a medallion cut from the picture.
 
 ## 1. Get the repository ready

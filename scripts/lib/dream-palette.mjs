@@ -5,6 +5,8 @@
 // A Dream theme carries one palette, for the mode its picture is made for. OMNE lets the person choose light or dark,
 // so the other mode is derived here from the same accent, and every colour is written as light-dark(light, dark).
 
+import { APART, BUILT_IN_COLOURS, CONTRAST, FACT_INKS } from './rules.mjs'
+
 export const DREAM_KEYS = ['background', 'panel', 'panelAlt', 'accent', 'accentAlt', 'secondary', 'highlight', 'text', 'muted', 'line']
 
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value))
@@ -54,14 +56,65 @@ export function contrast(a, b) {
 const WHITE = { r: 255, g: 255, b: 255, a: 1 }
 const BLACK = { r: 0, g: 0, b: 0, a: 1 }
 
-/** colour moved toward white (on dark) or black (on light) until it reads against ground at the ratio asked. */
+/** colour moved toward white (on dark grounds) or black (on light ones) until it reads on every ground at the ratio. */
 export function readable(colour, ground, ratio) {
-  const toward = luminance(ground) < 0.2 ? WHITE : BLACK
+  const grounds = Array.isArray(ground) ? ground : [ground]
+  const toward = luminance(grounds[0]) < 0.2 ? WHITE : BLACK
   for (let t = 0; t <= 1.0001; t += 0.02) {
     const tried = mix(colour, toward, t)
-    if (contrast(tried, ground) >= ratio) return tried
+    if (grounds.every(each => contrast(tried, each) >= ratio)) return tried
   }
   return toward
+}
+
+/** OKLab of an sRGB colour: [L, a, b]. */
+export function oklab({ r, g, b }) {
+  const [R, G, B] = [r, g, b].map(linear)
+  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B)
+  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B)
+  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B)
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ]
+}
+/** OKLCH of an sRGB colour: lightness, chroma and hue in degrees. */
+export function oklch(colour) {
+  const [L, a, b] = oklab(colour)
+  return { L, C: Math.hypot(a, b), h: ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360 }
+}
+const gamma = v => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
+/** The sRGB colour of an OKLCH one, its chroma lowered until it fits in sRGB. */
+export function fromOklch({ L, C, h }) {
+  for (let c = C; c >= 0; c -= 0.002) {
+    const [a, b] = [c * Math.cos((h * Math.PI) / 180), c * Math.sin((h * Math.PI) / 180)]
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+    const rgb = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ]
+    if (rgb.every(v => v >= -0.0001 && v <= 1.0001)) {
+      const [r, g, bl] = rgb.map(v => gamma(clamp(v, 0, 1)))
+      return { r, g, b: bl, a: 1 }
+    }
+  }
+  return fromOklch({ L, C: 0, h })
+}
+/** OKLab ΔE between two colours. */
+export const deltaE = (x, y) => Math.hypot(...oklab(x).map((v, i) => v - oklab(y)[i]))
+/** How far apart two hues are, in degrees (0 to 180). */
+export const hueGap = (x, y) => {
+  const d = Math.abs(oklch(x).h - oklch(y).h) % 360
+  return d > 180 ? 360 - d : d
+}
+/** Whether one colour cannot be taken for the other (see APART in rules.mjs). */
+export function apart(x, y, rule = APART) {
+  if (Math.min(oklch(x).C, oklch(y).C) < rule.neutral) return deltaE(x, y) >= rule.deltaE
+  return hueGap(x, y) >= rule.hue
 }
 
 /** The mode a theme's picture is made for: its own word for it, else what its background colour says. */
@@ -115,22 +168,67 @@ export function palettesOf(theme, fallbackAccent) {
   return mode === 'dark' ? { mode, light: other, dark: own } : { mode, light: own, dark: other }
 }
 
+// Words read a little above WCAG AA, so rounding to hex and laying glass over the ground keeps them at AA or more.
+const WORDS = CONTRAST.text + 0.1
+// Secondary words keep a step of their own above the faintest ones, as in the built-in look.
+const MUTED = 6
+// The furthest a theme's accent turns round the hue circle to clear a fact colour; past it the hue has another name
+// (gold turns olive, red turns violet), so the action falls back to the theme's ink instead.
+const TURN = 30
+// The action clears the fact colours by a margin over APART, and by ΔE as well as by hue, so it is apart at a glance.
+const CLEAR = { deltaE: APART.deltaE + 0.02, hue: APART.hue + 6, neutral: APART.neutral }
+
+/** The fact colours of a mode: amber, red and green, which no action colour may be taken for. */
+const factsOf = dark => FACT_INKS.map(name => parseColour(BUILT_IN_COLOURS[name][dark ? 1 : 0]))
+
+/**
+ * The colour of actions, links and focus in one mode: the theme's accent, readable on every ground. An accent that can
+ * be taken for amber, red or green turns round the hue circle, at most TURN degrees, until it clears them; one that
+ * cannot is mixed into the theme's ink, keeping as much of the accent as stays clear. The theme's accent itself still
+ * colours the decoration: the sidebar band, the edges of the glass, the picture's medallion and quote.
+ */
+export function actionOf(accent, grounds, dark, text) {
+  const facts = factsOf(dark)
+  const shown = colour => readable(colour, grounds, WORDS)
+  const clear = colour => facts.every(fact => apart(colour, fact, CLEAR) && deltaE(colour, fact) >= CLEAR.deltaE)
+  const first = shown(accent)
+  if (clear(first)) return first
+  // Turned at the lightness it reads at, with the theme's own chroma, which making it readable may have washed out.
+  const { L, C, h } = oklch(first)
+  const chroma = Math.max(C, oklch(accent).C)
+  for (let turn = 1; turn <= TURN; turn += 1)
+    for (const way of [-1, 1]) {
+      const turned = shown(fromOklch({ L, C: chroma, h: h + way * turn }))
+      if (clear(turned)) return turned
+    }
+  for (let t = 0.3; t > 0; t -= 0.02) {
+    const inked = shown(mix(text, accent, t))
+    if (clear(inked)) return inked
+  }
+  return shown(text)
+}
+
 /** One mode's tokens, before they are paired: every value a colour string. */
 function modeTokens(p) {
   const solid = c => (c.a !== undefined && c.a < 1 ? over(c, p.background) : c)
   const panel = solid(p.panel)
   const ground = solid(p.background)
-  const text = solid(p.text)
-  const muted = solid(p.muted)
-  const accent = solid(p.accent)
+  const soft = solid(p.panelAlt)
   const dark = luminance(ground) < 0.2
+  const grounds = [ground, panel, soft]
+  const text = readable(solid(p.text), grounds, WORDS)
+  const muted = readable(solid(p.muted), grounds, MUTED)
+  const faint = readable(mix(muted, ground, 0.3), grounds, WORDS)
+  // Actions read on every ground, and the ink on an action's fill (white on light pages, the ground on dark) reads on it.
+  const accent = actionOf(solid(p.accent), [...grounds, dark ? ground : WHITE], dark, text)
   // The ink on an accent fill: whichever of white, the page ground and the body text reads best on it.
   const ink = [WHITE, ground, text].reduce((best, c) => (contrast(c, accent) > contrast(best, accent) ? c : best))
   const tint = mix(panel, accent, dark ? 0.2 : 0.14)
+  const theme = solid(p.accent)
   return {
     '--omne-surface-page': hexOf(ground),
     '--omne-surface-panel': hexOf(panel),
-    '--omne-surface-panel-soft': hexOf(solid(p.panelAlt)),
+    '--omne-surface-panel-soft': hexOf(soft),
     '--omne-surface-overlay': hexOf(dark ? mix(panel, text, 0.04) : panel),
     '--omne-surface-field': hexOf(dark ? mix(panel, text, 0.05) : panel),
     '--omne-hover': hexOf(mix(panel, text, 0.07)),
@@ -143,14 +241,14 @@ function modeTokens(p) {
     '--omne-accent-ink': hexOf(ink),
     '--omne-ink-primary': hexOf(text),
     '--omne-ink-muted': hexOf(muted),
-    '--omne-ink-faint': hexOf(readable(mix(muted, ground, 0.3), ground, 3)),
+    '--omne-ink-faint': hexOf(faint),
     '--omne-line-subtle': hexOf(solid(p.line)),
     '--omne-line': hexOf(mix(ground, muted, 0.45)),
     '--omne-line-focus': hexOf(accent),
     '--omne-info-ink': hexOf(accent),
     '--omne-info-fill': hexOf(tint),
     '--omne-info-line': hexOf(accent),
-    '--omne-bubble-user': hexOf(mix(panel, accent, dark ? 0.22 : 0.12)),
+    '--omne-bubble-user': hexOf(mix(panel, theme, dark ? 0.22 : 0.12)),
     '--omne-bubble-assistant': alphaOf(panel, 0.88),
     '--omne-bubble-ink': hexOf(text),
     '--omne-tooltip': hexOf(text),
@@ -180,12 +278,23 @@ const SIDE_TOKENS = [
   '--omne-accent-tint', '--omne-accent-ink',
 ]
 
+// The most the sidebar picture covers the band, at its foot (scripts/lib/dream_art.py: up to 55 %).
+const ART_ALPHA = 0.55
+
+/** The least alpha of a scrim of the band under which the ink reads over the picture, whatever the picture there is. */
+function scrimOf(band, ink) {
+  const pictured = [BLACK, WHITE].map(each => over({ ...each, a: ART_ALPHA }, band))
+  for (let alpha = 0.5; alpha < 1; alpha += 0.02)
+    if (pictured.every(under => contrast(ink, over({ ...band, a: alpha }, under)) >= WORDS)) return alpha
+  return 1
+}
+
 const pairTokens = (l, d, names = Object.keys(l)) => Object.fromEntries(names.map(name => [name, pair(l[name], d[name])]))
 
 /**
  * The members of the skin for a theme. They cover what deepseek-skin covers, the most complete skin here: the app's
- * tokens, the sidebar as a band of the theme with the picture at its foot, the selected rows and the new-session
- * button, the glass of the header and composer, the login gate, the backdrop, and the figure of the agent (in the
+ * tokens, the sidebar as a band of the theme with the picture at its foot and a scrim under the words there, the selected
+ * rows and the new-session button, the glass of the header and composer, the backdrop, and the figure of the agent (in the
  * sidebar's home and as the floating companion) as a medallion cut from the picture.
  */
 export function membersOf(theme, { fallbackAccent, module = 'draw/dream.js', sidebarArt = 'art/sidebar.webp' } = {}) {
@@ -198,8 +307,11 @@ export function membersOf(theme, { fallbackAccent, module = 'draw/dream.js', sid
   tokens['--omne-radius-window'] = 'calc(var(--omne-size) * 18px)'
 
   const [sideLight, sideDark] = [sidePalette(light), sidePalette(dark)]
-  const side = pairTokens(modeTokens(sideLight), modeTokens(sideDark), SIDE_TOKENS)
+  const [sideLightTokens, sideDarkTokens] = [modeTokens(sideLight), modeTokens(sideDark)]
+  const side = pairTokens(sideLightTokens, sideDarkTokens, SIDE_TOKENS)
   const band = pair(hexOf(sideLight.panel), hexOf(sideDark.panel))
+  const scrimIn = (p, t) => alphaOf(p.panel, scrimOf(p.panel, parseColour(t['--omne-ink-faint'])))
+  const scrim = pair(scrimIn(sideLight, sideLightTokens), scrimIn(sideDark, sideDarkTokens))
   const glass = alpha => pair(alphaOf(over(light.panel, light.background), alpha), alphaOf(over(dark.panel, dark.background), alpha))
   const edge = alpha => pair(alphaOf(light.accent, alpha), alphaOf(dark.accent, alpha))
   const selectedRow = {
@@ -221,6 +333,19 @@ export function membersOf(theme, { fallbackAccent, module = 'draw/dream.js', sid
         },
       },
     },
+    // The picture lies at the sidebar's foot; the words there (search, settings, commands, usage, the account) sit on a
+    // scrim of the band, spread a little past each block so the two meet, and read over any part of the picture.
+    ...['shell.sidebar.utility', 'shell.sidebar.footer'].map(key => ({
+      point: 'shell.part-style',
+      key,
+      data: {
+        base: {
+          background: scrim,
+          'border-radius': 'var(--omne-radius-control)',
+          'box-shadow': `0 0 0 calc(var(--omne-size) * 6px) ${scrim}`,
+        },
+      },
+    })),
     { point: 'shell.part-style', key: 'shell.sidebar.nav.row', data: { selected: selectedRow } },
     { point: 'shell.part-style', key: 'session.list.item', data: { selected: selectedRow } },
     {
@@ -263,11 +388,6 @@ export function membersOf(theme, { fallbackAccent, module = 'draw/dream.js', sid
       point: 'shell.part-style',
       key: 'session.composer.send',
       data: { base: { 'border-radius': '999px', 'box-shadow': `0 0 0 2px ${edge(0.35)}` } },
-    },
-    {
-      point: 'shell.part-style',
-      key: 'shell.gate',
-      data: { base: { border: `1px solid ${edge(0.5)}`, 'border-radius': 'calc(var(--omne-size) * 18px)' } },
     },
     { point: 'shell.part-render', key: 'session.backdrop', module, export: 'backdrop' },
     { point: 'shell.part-render', key: 'session.companion.figure', module, export: 'companion' },

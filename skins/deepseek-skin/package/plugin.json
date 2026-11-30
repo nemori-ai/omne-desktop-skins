@@ -24,10 +24,10 @@
           "--omne-accent-ink": "light-dark(#fffaf0, #0a1330)",
           "--omne-ink-primary": "light-dark(#141d45, #e9edfb)",
           "--omne-ink-muted": "light-dark(#444e78, #b8c2e4)",
-          "--omne-ink-faint": "light-dark(#6a7399, #8d99c4)",
+          "--omne-ink-faint": "light-dark(#5a6494, #8d99c4)",
           "--omne-line-subtle": "light-dark(#dbe1f1, #24345f)",
           "--omne-line": "light-dark(#8e97bc, #5d6c9f)",
-          "--omne-line-focus": "light-dark(#a8843f, #d8bb80)",
+          "--omne-line-focus": "light-dark(#31498f, #bfcdf4)",
           "--omne-info-ink": "light-dark(#31498f, #bfcdf4)",
           "--omne-info-fill": "light-dark(#e1e7f8, #1f2d5c)",
           "--omne-info-line": "light-dark(#31498f, #a9bcf0)",
@@ -54,17 +54,27 @@
           "--omne-ink-faint": "#8e9ac6",
           "--omne-hover": "rgb(255 255 255 / 8%)",
           "--omne-press": "rgb(255 255 255 / 14%)",
-          "--omne-selected": "rgb(216 187 128 / 18%)",
+          "--omne-selected": "rgb(169 188 240 / 16%)",
           "--omne-line-subtle": "rgb(216 187 128 / 26%)",
           "--omne-line": "rgb(216 187 128 / 50%)",
-          "--omne-line-focus": "#e4cb96",
-          "--omne-accent": "#d8bb80",
-          "--omne-accent-hover": "#e4cb96",
-          "--omne-accent-press": "#c9a868",
-          "--omne-accent-tint": "rgb(216 187 128 / 18%)",
+          "--omne-line-focus": "#bfcdf4",
+          "--omne-accent": "#a9bcf0",
+          "--omne-accent-hover": "#bfcdf4",
+          "--omne-accent-press": "#d2dcf7",
+          "--omne-accent-tint": "rgb(169 188 240 / 16%)",
           "--omne-accent-ink": "#0f1b45",
           "--omne-surface-panel": "#13225a",
-          "--omne-surface-overlay": "rgb(216 187 128 / 26%)"
+          "--omne-surface-overlay": "rgb(216 187 128 / 26%)",
+          "--omne-caution-ink": "#dfbf87",
+          "--omne-caution-fill": "#3c3324",
+          "--omne-caution-line": "#dfbf87",
+          "--omne-danger-ink": "#e1a094",
+          "--omne-danger-fill": "#402a27",
+          "--omne-danger-line": "#e1a094",
+          "--omne-danger-foreground": "#301b18",
+          "--omne-good-ink": "#a4c39f",
+          "--omne-good-fill": "#2b372b",
+          "--omne-good-line": "#a4c39f"
         }
       },
       {
@@ -72,7 +82,7 @@
         "key": "shell.sidebar",
         "data": {
           "base": {
-            "background": "file(art/corner-top-right.webp) right 4px top 4px / 60px 60px no-repeat, file(art/corner-bottom-left.webp) left 4px bottom 4px / 44px 44px no-repeat, light-dark(#13225a, #0b1534)",
+            "background": "file(art/corner-top-right.webp) right calc(var(--omne-size) * 4px) top calc(var(--omne-size) * 4px) / calc(var(--omne-size) * 60px) calc(var(--omne-size) * 60px) no-repeat, file(art/corner-bottom-left.webp) left calc(var(--omne-size) * 4px) bottom calc(var(--omne-size) * 4px) / calc(var(--omne-size) * 44px) calc(var(--omne-size) * 44px) no-repeat, light-dark(#13225a, #0b1534)",
             "box-shadow": "inset -1px 0 0 rgb(216 187 128 / 45%)",
             "color": "#eef1fc"
           }
@@ -137,10 +147,10 @@
         "key": "session.composer",
         "data": {
           "base": {
-            "background": "file(art/bow.webp) center top 2px / 86px 40px no-repeat, file(art/lace.webp) left top / auto 14px repeat-x, light-dark(rgb(255 255 255 / 86%), rgb(14 24 58 / 88%))",
+            "background": "file(art/bow.webp) center top calc(var(--omne-size) * 2px) / calc(var(--omne-size) * 86px) calc(var(--omne-size) * 40px) no-repeat, file(art/lace.webp) left top / auto calc(var(--omne-size) * 14px) repeat-x, light-dark(rgb(255 255 255 / 86%), rgb(14 24 58 / 88%))",
             "border": "1.5px solid light-dark(#c9a868, #b8955a)",
             "border-radius": "calc(var(--omne-size) * 20px)",
-            "padding-top": "calc(var(--spacing) * 3 + 34px)"
+            "padding-top": "calc(var(--spacing) * 3 + var(--omne-size) * 34px)"
           }
         }
       },
@@ -162,16 +172,6 @@
             "background": "light-dark(rgb(248 249 254 / 74%), rgb(10 18 44 / 74%))",
             "box-shadow": "0 1px 0 rgb(197 164 104 / 45%)",
             "border-radius": "0 0 calc(var(--omne-size) * 14px) calc(var(--omne-size) * 14px)"
-          }
-        }
-      },
-      {
-        "point": "shell.part-style",
-        "key": "shell.gate",
-        "data": {
-          "base": {
-            "border": "1px solid light-dark(#c9a868, #b8955a)",
-            "border-radius": "calc(var(--omne-size) * 18px)"
           }
         }
       },

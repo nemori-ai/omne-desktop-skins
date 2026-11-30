@@ -20,7 +20,7 @@ You change nothing in the repository for that; what it converts goes to `local-s
   (for example `LICENSE-ARTWORK`).
 - Start a skin with `npm run new -- <name> "<summary>"`.
 
-## The host's rules (all enforced by `npm run validate`)
+## The host's rules and this repository's (all enforced by `npm run validate`)
 
 - A skin installs all or nothing: one refused member and the whole skin falls back to the built-in look.
 - Tokens: only names the interface sets at `:root` under `--omne-` (see `contract/omne-contract.json`). The
@@ -41,6 +41,11 @@ You change nothing in the repository for that; what it converts goes to `local-s
 - The desktop page's CSP is `style-src 'self'`: a `<style>` element in a drawing is blocked. Use inline style
   objects (React sets them through CSSOM, which CSP allows), and the Web Animations API for motion.
 - Light or dark at run time: `document.documentElement.dataset.theme` is `light` or `dark`.
+- A part drawn only while nobody is signed in (`when: 没登录时` in the contract, such as `shell.gate`) never shows a
+  skin: put no member there.
+- Colours read in light and dark: words, the accent and the fact colours at 4.5:1 on every ground the skin lays, focus
+  at 3:1. Amber means only "waiting for you", red failure and green success: the accent and focus colours keep their
+  hue 30° from all three (or, nearly without chroma, ΔE 0.1 in OKLab). Keep a reserved hue as decoration and art only.
 - Wrapping a part's `builtIn()` that already carries the part attribute (for example `session.composer`) puts the
   attribute on two elements, and part styles then apply twice. Prefer `shell.part-style` for such parts.
 

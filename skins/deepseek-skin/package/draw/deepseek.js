@@ -86,14 +86,19 @@ function standIn(room, height, ratio) {
   return { shown: room > 0 && tall >= height * 0.42, height: tall, width, x: Math.round(Math.min(0, room - width)) }
 }
 
+// On an empty page the hint (「点「新建会话」开始一段对话」) sits at the top of the reading column. The top of the hall is
+// veiled down to EMPTY_CLEAR of its height, and the maids stand no taller than EMPTY_TALL, so their heads stay below it.
+const EMPTY_CLEAR = 0.28
+const EMPTY_TALL = 0.68
+
 /**
- * Where the maids stand: full height either side when nothing is open; in a session, each in the room between the
+ * Where the maids stand: either side below the hint when nothing is open; in a session, each in the room between the
  * reading column and the edge on her side (the side area's edge when one is docked), a gap clear of the words, partly
  * stepped out of that room when it is narrow, and gone when it is too narrow for her.
  */
 function maidsOf({ width, height, column, side }, empty) {
   if (empty) {
-    const tall = Math.round(height * 0.9)
+    const tall = Math.round(height * EMPTY_TALL)
     const shown = width >= 760
     const inset = Math.round(width * 0.03)
     return {
@@ -109,10 +114,14 @@ function maidsOf({ width, height, column, side }, empty) {
   return { left, right: { ...right, x: right.x + (width - edge) }, opacity: 0.86 }
 }
 
-/** The veil between the hall and the words: light on an empty page, strongest over the reading column in a session. */
+/** The veil between the hall and the words: over the hint's band on an empty page, over the reading column in a session. */
 function veilOf(dark, empty, { width, column }) {
   const tint = alpha => (dark ? `rgb(8 14 38 / ${alpha}%)` : `rgb(243 245 252 / ${alpha}%)`)
-  if (empty) return `linear-gradient(180deg, ${tint(dark ? 18 : 8)} 0%, ${tint(dark ? 30 : 22)} 100%)`
+  if (empty) {
+    const clear = tint(dark ? 82 : 86)
+    const top = `${clear} 0%, ${clear} ${EMPTY_CLEAR * 100}%`
+    return `linear-gradient(180deg, ${top}, ${tint(dark ? 18 : 8)} ${(EMPTY_CLEAR + 0.12) * 100}%, ${tint(dark ? 30 : 22)} 100%)`
+  }
   const strong = tint(dark ? 78 : 82)
   if (column === null || width === 0)
     return `linear-gradient(90deg, ${tint(28)} 0%, ${strong} 30%, ${strong} 70%, ${tint(28)} 100%)`
@@ -215,7 +224,14 @@ export const backdrop = ({ React, files }) => {
             src: art.crest,
             alt: '',
             draggable: false,
-            style: { position: 'absolute', left: '50%', bottom: 24, width: 160, transform: 'translateX(-50%)', opacity: 0.85 },
+            style: {
+              position: 'absolute',
+              left: '50%',
+              bottom: 'calc(var(--omne-size) * 24px)',
+              width: 'calc(var(--omne-size) * 160px)',
+              transform: 'translateX(-50%)',
+              opacity: 0.85,
+            },
           })
         : null,
     )

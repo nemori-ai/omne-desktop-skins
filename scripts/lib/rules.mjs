@@ -213,3 +213,96 @@ export function dataFault(point, key, data, contract) {
   if (point === LAYOUT_POINT) return layoutFault(key, data)
   return `${point} takes no data from a plugin`
 }
+
+// ── packages/frontend/ui-kit/src/styles/tokens.css, and the visual standard's colour rules ──────────────────────────
+//
+// The host does not refuse a skin for these; this repository does. Amber is the one colour for "waiting for you" and
+// red is failure (visual standard C3, C4; green, amber and red speak of known facts and never decorate), so a skin's
+// action and focus colours stay apart from all three. Words read at WCAG AA in both modes, as the built-in look does.
+
+/** The built-in values, light and dark, of the tokens the colour checks read when a skin leaves them alone. */
+export const BUILT_IN_COLOURS = {
+  '--omne-surface-page': ['#f5f4ed', '#1c1c19'],
+  '--omne-surface-panel': ['#faf9f5', '#252521'],
+  '--omne-surface-panel-soft': ['#eeece3', '#171714'],
+  '--omne-accent': ['#1b365d', '#9bb8d8'],
+  '--omne-accent-ink': ['#faf9f5', '#172332'],
+  '--omne-ink-primary': ['#141413', '#eceadf'],
+  '--omne-ink-muted': ['#504e49', '#c5c2b7'],
+  '--omne-ink-faint': ['#6b6a64', '#aaa69a'],
+  '--omne-line-focus': ['#1b365d', '#9bb8d8'],
+  '--omne-caution-ink': ['#79562a', '#dfbf87'],
+  '--omne-danger-ink': ['#963f36', '#e1a094'],
+  '--omne-good-ink': ['#3e6149', '#a4c39f'],
+  '--omne-bubble-user': ['#e4ecf5', '#293645'],
+  '--omne-bubble-ink': ['#1b365d', '#d1dfed'],
+  '--omne-tooltip': ['#30302e', '#eeece3'],
+  '--omne-tooltip-ink': ['#faf9f5', '#141413'],
+}
+
+/** The fact colours: no action or focus colour may be mistaken for one of them. */
+export const FACT_INKS = ['--omne-caution-ink', '--omne-danger-ink', '--omne-good-ink']
+
+/** Two colours are apart when both have hue (chroma at least neutral) and their OKLCH hues differ by `hue` degrees:
+ *  a light red and a dark red are both red. When one has next to no chroma, it is told by its lightness and chroma, so
+ *  they are apart when OKLab ΔE is at least deltaE. */
+export const APART = { deltaE: 0.1, hue: 30, neutral: 0.04 }
+
+/** WCAG AA: words, and large words or the parts of a control. */
+export const CONTRAST = { text: 4.5, control: 3 }
+
+// ── apps/desktop/src/page/shell/parts.ts (shell.gate), packages/identity/identity-ui/src/parts.ts ──────────────────
+
+/** A part with this `when` is drawn only while nobody is signed in, and a skin belongs to a signed-in tenant. */
+export const SIGNED_OUT = '没登录时'
+
+/** Why a skin's member at this part never takes effect, or null. A part inside such a part is drawn only then too. */
+export function unreachedFault(key, parts) {
+  for (let name = key, seen = 0; name !== null && name !== undefined && seen < 32; seen += 1) {
+    const part = parts.find(found => found.name === name)
+    if (part === undefined) return null
+    if (part.when === SIGNED_OUT)
+      return `${key} is drawn only while nobody is signed in (${name}: ${SIGNED_OUT}), and a skin is worn only by a signed-in tenant, so this member never takes effect`
+    name = part.within
+  }
+  return null
+}
+
+// ── The size step: apps/desktop sets --omne-size per size (tokens.css :root[data-size]) ─────────────────────────────
+
+const SIZED_CALL = /calc\(/gu
+const PIXELS = /(-?\d*\.?\d+)px\b/gu
+// Hairlines and the pill radius stay as they are at every size; shadows are not lengths of the layout.
+const FIXED_PROPERTIES = new Set(['box-shadow', 'text-shadow', 'filter', 'outline-width', 'border-width'])
+const HAIRLINE = 2
+const PILL = 999
+
+/** The value with every calc(...) that scales by var(--omne-size) taken out, parentheses balanced. */
+function withoutSized(value) {
+  let out = ''
+  let index = 0
+  for (const match of value.matchAll(SIZED_CALL)) {
+    if (match.index < index) continue
+    let depth = 0
+    let end = match.index
+    for (; end < value.length; end += 1) {
+      if (value[end] === '(') depth += 1
+      else if (value[end] === ')' && --depth === 0) break
+    }
+    const call = value.slice(match.index, end + 1)
+    out += value.slice(index, match.index) + (call.includes('var(--omne-size)') ? '' : call)
+    index = end + 1
+  }
+  return out + value.slice(index)
+}
+
+/** Why a declaration of a part style does not move with the size step, or null. */
+export function unsizedFault(property, value) {
+  if (FIXED_PROPERTIES.has(property) || typeof value !== 'string') return null
+  const fixed = Array.from(withoutSized(value).matchAll(PIXELS), match => Number(match[1])).filter(
+    px => Math.abs(px) > HAIRLINE && Math.abs(px) < PILL,
+  )
+  return fixed.length === 0
+    ? null
+    : `${property} writes ${fixed.map(px => `${px}px`).join(', ')}, which stays the same at every size: write calc(var(--omne-size) * Npx)`
+}

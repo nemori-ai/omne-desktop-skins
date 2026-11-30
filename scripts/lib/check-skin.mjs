@@ -16,7 +16,11 @@ import {
   imageFault,
   isImage,
   manifestFaults,
+  STYLE_POINT,
+  unreachedFault,
+  unsizedFault,
 } from './rules.mjs'
+import { legibilityFaults } from './legibility.mjs'
 
 /** What each drawing is called with: the props of the part or the subject of the piece, in the cases worth trying. */
 export const SAMPLES = {
@@ -117,6 +121,8 @@ export async function checkSkin(dir, contract) {
   for (const [index, member] of members.entries()) {
     const label = `client.members[${index}] (${member.point} ${member.key})`
     if (places.indexOf(places[index]) !== index) faults.push(`${label}: another member of this skin is at the same place`)
+    const unreached = typeof member.key === 'string' ? unreachedFault(member.key, contract.parts) : null
+    if (unreached !== null) faults.push(`${label}: ${unreached}`)
     if ('data' in member) {
       if (!DATA_POINTS.includes(member.point)) {
         faults.push(`${label}: the point takes no data from a plugin`)
@@ -124,6 +130,12 @@ export async function checkSkin(dir, contract) {
       }
       const fault = dataFault(member.point, member.key, member.data, contract)
       if (fault !== null) faults.push(`${label}: ${fault}`)
+      if (member.point === STYLE_POINT && typeof member.data === 'object' && member.data !== null)
+        for (const [state, declared] of Object.entries(member.data))
+          for (const [property, value] of Object.entries(declared ?? {})) {
+            const unsized = unsizedFault(property, value)
+            if (unsized !== null) faults.push(`${label}: in ${state}, ${unsized}`)
+          }
       for (const path of fileRefs(member.data)) {
         used.add(path)
         if (!files.includes(path)) faults.push(`${label}: the file ${path} it points at is not in the package`)
@@ -147,6 +159,7 @@ export async function checkSkin(dir, contract) {
       }
     }
   }
+  for (const fault of legibilityFaults(members, contract)) faults.push(`colours: ${fault}`)
   for (const path of files) if (!used.has(path)) notes.push(`${path} is carried but nothing points at it`)
   return { faults, notes, bytes, members: members.length }
 }
