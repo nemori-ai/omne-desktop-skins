@@ -16,27 +16,27 @@
           "--omne-surface-field": "light-dark(#ffffff, #30262b)",
           "--omne-hover": "light-dark(#f0f0f0, #352a2f)",
           "--omne-press": "light-dark(#e6e4e5, #3f3439)",
-          "--omne-selected": "light-dark(#fae0e3, #532931)",
-          "--omne-accent": "#e25563",
-          "--omne-accent-hover": "light-dark(#c84e5a, #e46a76)",
-          "--omne-accent-press": "light-dark(#b24853, #e67d86)",
-          "--omne-accent-tint": "light-dark(#fbe7e9, #4c272e)",
-          "--omne-accent-ink": "light-dark(#2b2224, #1b1217)",
+          "--omne-selected": "light-dark(#f2dce8, #542c3f)",
+          "--omne-accent": "light-dark(#b93a7e, #e5619e)",
+          "--omne-accent-hover": "light-dark(#a53771, #e775a8)",
+          "--omne-accent-press": "light-dark(#943466, #e886b1)",
+          "--omne-accent-tint": "light-dark(#f5e3ed, #4d293a)",
+          "--omne-accent-ink": "light-dark(#ffffff, #1b1217)",
           "--omne-ink-primary": "light-dark(#2b2224, #f1eee9)",
-          "--omne-ink-muted": "light-dark(#8a7a7d, #b29ca4)",
-          "--omne-ink-faint": "light-dark(#93888a, #84737a)",
+          "--omne-ink-muted": "light-dark(#665a5d, #b5a0a8)",
+          "--omne-ink-faint": "light-dark(#746d6f, #9c8e94)",
           "--omne-line-subtle": "light-dark(#ecd9db, #53252c)",
-          "--omne-line": "light-dark(#c6bdbf, #5f5056)",
-          "--omne-line-focus": "#e25563",
-          "--omne-info-ink": "#e25563",
-          "--omne-info-fill": "light-dark(#fbe7e9, #4c272e)",
-          "--omne-info-line": "#e25563",
+          "--omne-line": "light-dark(#b6afb0, #605258)",
+          "--omne-line-focus": "light-dark(#b93a7e, #e5619e)",
+          "--omne-info-ink": "light-dark(#b93a7e, #e5619e)",
+          "--omne-info-fill": "light-dark(#f5e3ed, #4d293a)",
+          "--omne-info-line": "light-dark(#b93a7e, #e5619e)",
           "--omne-bubble-user": "light-dark(#fcebec, #50282f)",
           "--omne-bubble-assistant": "light-dark(rgb(255 255 255 / 88%), rgb(38 27 33 / 88%))",
           "--omne-bubble-ink": "light-dark(#2b2224, #f1eee9)",
           "--omne-tooltip": "light-dark(#2b2224, #f1eee9)",
           "--omne-tooltip-ink": "light-dark(#f7f4f5, #1b1217)",
-          "--omne-selection": "rgb(226 85 99 / 30%)",
+          "--omne-selection": "light-dark(rgb(185 58 126 / 30%), rgb(229 97 158 / 30%))",
           "--omne-elevation-raised": "0 0 0 1px light-dark(#ecd9db, #53252c), 0 8px 24px rgb(0 0 0 / 16%)",
           "--omne-elevation-overlay": "0 0 0 1px light-dark(#ecd9db, #53252c), 0 12px 32px rgb(0 0 0 / 24%)",
           "--omne-radius-control": "calc(var(--omne-size) * 10px)",
@@ -53,19 +53,19 @@
           "--omne-surface-field": "light-dark(#fcf0f1, #4d2e35)",
           "--omne-surface-overlay": "light-dark(#fcf0f1, #4b2c33)",
           "--omne-ink-primary": "light-dark(#2b2224, #f1eee9)",
-          "--omne-ink-muted": "light-dark(#8a7a7d, #b29ca4)",
-          "--omne-ink-faint": "light-dark(#948789, #917880)",
+          "--omne-ink-muted": "light-dark(#5e5355, #c4b4ba)",
+          "--omne-ink-faint": "light-dark(#6e6567, #ad9ca1)",
           "--omne-hover": "light-dark(#eee1e3, #503239)",
           "--omne-press": "light-dark(#e3d7d8, #593d42)",
-          "--omne-selected": "light-dark(#f8d4d7, #6a3039)",
+          "--omne-selected": "light-dark(#efcedc, #70384b)",
           "--omne-line-subtle": "light-dark(#f0d5d8, #70323b)",
-          "--omne-line": "light-dark(#c9bbbd, #765a62)",
-          "--omne-line-focus": "#e25563",
-          "--omne-accent": "#e25563",
-          "--omne-accent-hover": "light-dark(#c84e5a, #e46a76)",
-          "--omne-accent-press": "light-dark(#b24853, #e67d86)",
-          "--omne-accent-tint": "light-dark(#f9dadd, #642e36)",
-          "--omne-accent-ink": "light-dark(#2b2224, #44242b)"
+          "--omne-line": "light-dark(#b5a9ab, #7e656c)",
+          "--omne-line-focus": "light-dark(#b2347a, #f875b0)",
+          "--omne-accent": "light-dark(#b2347a, #f875b0)",
+          "--omne-accent-hover": "light-dark(#9f316e, #f786b8)",
+          "--omne-accent-press": "light-dark(#8f2f64, #f694be)",
+          "--omne-accent-tint": "light-dark(#f2d5e0, #683446)",
+          "--omne-accent-ink": "light-dark(#ffffff, #44242b)"
         }
       },
       {
@@ -81,11 +81,33 @@
       },
       {
         "point": "shell.part-style",
+        "key": "shell.sidebar.utility",
+        "data": {
+          "base": {
+            "background": "light-dark(rgb(252 240 241 / 92%), rgb(68 36 43 / 94%))",
+            "border-radius": "var(--omne-radius-control)",
+            "box-shadow": "0 0 0 calc(var(--omne-size) * 6px) light-dark(rgb(252 240 241 / 92%), rgb(68 36 43 / 94%))"
+          }
+        }
+      },
+      {
+        "point": "shell.part-style",
+        "key": "shell.sidebar.footer",
+        "data": {
+          "base": {
+            "background": "light-dark(rgb(252 240 241 / 92%), rgb(68 36 43 / 94%))",
+            "border-radius": "var(--omne-radius-control)",
+            "box-shadow": "0 0 0 calc(var(--omne-size) * 6px) light-dark(rgb(252 240 241 / 92%), rgb(68 36 43 / 94%))"
+          }
+        }
+      },
+      {
+        "point": "shell.part-style",
         "key": "shell.sidebar.nav.row",
         "data": {
           "selected": {
-            "background": "light-dark(#f9dadd, #642e36)",
-            "box-shadow": "inset 3px 0 0 #e25563",
+            "background": "light-dark(#f2d5e0, #683446)",
+            "box-shadow": "inset 3px 0 0 light-dark(#b2347a, #f875b0)",
             "color": "light-dark(#2b2224, #f1eee9)"
           }
         }
@@ -95,8 +117,8 @@
         "key": "session.list.item",
         "data": {
           "selected": {
-            "background": "light-dark(#f9dadd, #642e36)",
-            "box-shadow": "inset 3px 0 0 #e25563",
+            "background": "light-dark(#f2d5e0, #683446)",
+            "box-shadow": "inset 3px 0 0 light-dark(#b2347a, #f875b0)",
             "color": "light-dark(#2b2224, #f1eee9)"
           }
         }
@@ -106,13 +128,13 @@
         "key": "session.list.new",
         "data": {
           "base": {
-            "background": "#e25563",
-            "color": "light-dark(#2b2224, #44242b)",
+            "background": "light-dark(#b2347a, #f875b0)",
+            "color": "light-dark(#ffffff, #44242b)",
             "border-radius": "999px",
             "box-shadow": "0 2px 8px rgb(226 85 99 / 30%)"
           },
           "hover": {
-            "background": "light-dark(#c84e5a, #e46a76)"
+            "background": "light-dark(#9f316e, #f786b8)"
           }
         }
       },
@@ -146,16 +168,6 @@
           "base": {
             "border-radius": "999px",
             "box-shadow": "0 0 0 2px rgb(226 85 99 / 35%)"
-          }
-        }
-      },
-      {
-        "point": "shell.part-style",
-        "key": "shell.gate",
-        "data": {
-          "base": {
-            "border": "1px solid rgb(226 85 99 / 50%)",
-            "border-radius": "calc(var(--omne-size) * 18px)"
           }
         }
       },

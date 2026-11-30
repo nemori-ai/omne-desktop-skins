@@ -5,8 +5,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { contrast, membersOf, modeOf, palettesOf, parseColour, sceneOf, skinName } from '../scripts/lib/dream-palette.mjs'
-import { dataFault, manifestFaults } from '../scripts/lib/rules.mjs'
+import { apart, contrast, hueGap, membersOf, modeOf, oklch, over, palettesOf, parseColour, sceneOf, skinName } from '../scripts/lib/dream-palette.mjs'
+import { colourIn, legibilityFaults } from '../scripts/lib/legibility.mjs'
+import { BUILT_IN_COLOURS, dataFault, manifestFaults, unreachedFault } from '../scripts/lib/rules.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const contract = JSON.parse(readFileSync(join(ROOT, 'contract', 'omne-contract.json'), 'utf8'))
@@ -22,6 +23,12 @@ const RED_WHITE = {
   colors: { background: '#F7F4F5', panel: '#FFFFFF', panelAlt: '#FFF7F8', accent: '#E25563', accentAlt: '#F07A86', secondary: '#F3A8AF', highlight: '#C93D4C', text: '#2B2224', muted: '#8A7A7D', line: 'rgba(196,120,128,0.22)' },
 }
 const NO_COLOURS = { appearance: 'auto', name: 'only a picture' }
+// Accents on and beside the fact colours: amber, orange, failure red, success green, in both kinds of theme.
+const ON_FACTS = ['#d4a017', '#e07b39', '#c0392b', '#3e8e5a', '#2f6f4f'].flatMap(accent => [
+  { appearance: 'light', colors: { accent } },
+  { appearance: 'dark', colors: { background: '#101216', accent } },
+])
+const ALL = [GOTHIC, RED_WHITE, NO_COLOURS, ...ON_FACTS]
 
 describe('dream palette', () => {
   it('reads the colour forms the catalogue uses', () => {
@@ -61,6 +68,41 @@ describe('dream palette', () => {
     }
     const app = new Set(Object.keys(deepseek.find(m => m.key === 'shell.app').data))
     for (const name of app) assert.ok(name in membersOf(GOTHIC)[0].data, name)
+  })
+  it('makes skins whose words read and whose actions are no fact colour, in both modes', () => {
+    for (const theme of ALL) assert.deepEqual(legibilityFaults(membersOf(theme), contract), [], JSON.stringify(theme.colors))
+  })
+  it('puts nothing where a skin never reaches', () => {
+    for (const m of membersOf(GOTHIC)) assert.equal(unreachedFault(m.key, contract.parts), null, m.key)
+  })
+  it('turns a red accent off the failure red, and keeps a gold one only as decoration', () => {
+    const red = membersOf(RED_WHITE)[0].data['--omne-accent']
+    for (const mode of ['light', 'dark']) {
+      const action = colourIn(red, mode)
+      const danger = parseColour(BUILT_IN_COLOURS['--omne-danger-ink'][mode === 'light' ? 0 : 1])
+      assert.ok(apart(action, danger) && hueGap(action, danger) >= 36, red)
+      assert.ok(hueGap(action, parseColour('#e25563')) <= 30, 'still the theme\'s rose')
+    }
+    const gold = membersOf(GOTHIC)
+    for (const mode of ['light', 'dark']) assert.ok(oklch(colourIn(gold[0].data['--omne-accent'], mode)).C < 0.04)
+    assert.match(gold.find(m => m.key === 'session.composer').data.base.border, /rgb\(200 165 90 /u)
+  })
+  it('lays a scrim under the sidebar\'s foot that its faintest words read on over any picture', () => {
+    for (const theme of ALL) {
+      const members = membersOf(theme)
+      const side = members.find(m => m.point === 'shell.tokens' && m.key === 'shell.sidebar').data
+      const scrims = ['shell.sidebar.utility', 'shell.sidebar.footer'].map(key => members.find(m => m.key === key).data.base.background)
+      assert.equal(new Set(scrims).size, 1)
+      const [scrim] = scrims
+      for (const mode of ['light', 'dark']) {
+        const band = colourIn(side['--omne-surface-panel'], mode)
+        const faint = colourIn(side['--omne-ink-faint'], mode)
+        for (const picture of ['#000000', '#ffffff']) {
+          const under = over({ ...parseColour(picture), a: 0.55 }, band)
+          assert.ok(contrast(faint, over(colourIn(scrim, mode), under)) >= 4.5, `${mode} ${picture} ${JSON.stringify(theme.colors)}`)
+        }
+      }
+    }
   })
   it('picks the ink that reads best on an accent fill', () => {
     const tokens = membersOf(GOTHIC)[0].data

@@ -2,7 +2,8 @@
 
 `omne-contract.json` is a snapshot of what the OMNE desktop client accepts from a skin: the `--omne-*` tokens, the
 parts and the layers each opens (`tokens`, `style`, `render`), the icon names of `shell.icon` and the pieces of
-`shell.piece`. `source` names the omne-harness-lite commit it was read from.
+`shell.piece`. A part's `when` says when the interface draws it; one drawn only while nobody is signed in
+(`没登录时`) never shows a skin. `source` names the omne-harness-lite commit it was read from.
 
 It is generated; do not edit it by hand:
 
