@@ -56,15 +56,20 @@ export function contrast(a, b) {
 const WHITE = { r: 255, g: 255, b: 255, a: 1 }
 const BLACK = { r: 0, g: 0, b: 0, a: 1 }
 
-/** colour moved toward white (on dark grounds) or black (on light ones) until it reads on every ground at the ratio. */
+/**
+ * colour moved toward white (on dark grounds) or black (on light ones) until it reads on every ground at the ratio. On a
+ * mid-tone ground that one way cannot reach, it goes the other way; where neither can, it is the pole that reads best.
+ */
 export function readable(colour, ground, ratio) {
   const grounds = Array.isArray(ground) ? ground : [ground]
-  const toward = luminance(grounds[0]) < 0.2 ? WHITE : BLACK
-  for (let t = 0; t <= 1.0001; t += 0.02) {
-    const tried = mix(colour, toward, t)
-    if (grounds.every(each => contrast(tried, each) >= ratio)) return tried
-  }
-  return toward
+  const least = c => Math.min(...grounds.map(each => contrast(c, each)))
+  const poles = luminance(grounds[0]) < 0.2 ? [WHITE, BLACK] : [BLACK, WHITE]
+  for (const toward of poles)
+    for (let t = 0; t <= 1.0001; t += 0.02) {
+      const tried = mix(colour, toward, t)
+      if (least(tried) >= ratio) return tried
+    }
+  return least(WHITE) > least(BLACK) ? WHITE : BLACK
 }
 
 /** OKLab of an sRGB colour: [L, a, b]. */
@@ -161,10 +166,26 @@ export function givenPalette(theme, fallbackAccent = '#6b7cff') {
 }
 
 /** Both modes: the theme's own palette in its mode, the derived one in the other. */
+// Grounds keep this much contrast with the far pole (black on a light page, white on a dark one), so the words, the accent
+// and the fact colours all find room to read on them; a mid-tone ground leaves room only for white or black.
+const ROOM = 9
+
+/** The palette with its grounds moved toward their own pole as far as ROOM asks. */
+function settled(p) {
+  // The ground as modeTokens lays it: its own colour, whatever its alpha.
+  const ground = { ...p.background, a: 1 }
+  const far = luminance(ground) < 0.2 ? WHITE : BLACK
+  const keep = colour => {
+    const solid = colour.a !== undefined && colour.a < 1 ? over(colour, ground) : colour
+    return contrast(solid, far) >= ROOM ? colour : readable(solid, far, ROOM)
+  }
+  return { ...p, background: keep(p.background), panel: keep(p.panel), panelAlt: keep(p.panelAlt) }
+}
+
 export function palettesOf(theme, fallbackAccent) {
   const mode = modeOf(theme)
-  const own = givenPalette(theme, fallbackAccent)
-  const other = derivePalette(own, mode === 'dark' ? 'light' : 'dark')
+  const own = settled(givenPalette(theme, fallbackAccent))
+  const other = settled(derivePalette(own, mode === 'dark' ? 'light' : 'dark'))
   return mode === 'dark' ? { mode, light: other, dark: own } : { mode, light: own, dark: other }
 }
 
@@ -176,19 +197,15 @@ const MUTED = 6
 // (gold turns olive, red turns violet), so the action falls back to the theme's ink instead.
 const TURN = 30
 // The action clears the fact colours by a margin over APART, and by ΔE as well as by hue, so it is apart at a glance.
-const CLEAR = { deltaE: APART.deltaE + 0.02, hue: APART.hue + 6, neutral: APART.neutral }
-
-/** The fact colours of a mode: amber, red and green, which no action colour may be taken for. */
-const factsOf = dark => FACT_INKS.map(name => parseColour(BUILT_IN_COLOURS[name][dark ? 1 : 0]))
+const CLEAR = { deltaE: APART.deltaE + 0.02, hue: APART.hue + 6, neutral: APART.neutral - 0.01 }
 
 /**
  * The colour of actions, links and focus in one mode: the theme's accent, readable on every ground. An accent that can
- * be taken for amber, red or green turns round the hue circle, at most TURN degrees, until it clears them; one that
+ * be taken for one of the fact colours (amber, red, green, as this mode shows them) turns round the hue circle, at most TURN degrees, until it clears them; one that
  * cannot is mixed into the theme's ink, keeping as much of the accent as stays clear. The theme's accent itself still
  * colours the decoration: the sidebar band, the edges of the glass, the picture's medallion and quote.
  */
-export function actionOf(accent, grounds, dark, text) {
-  const facts = factsOf(dark)
+export function actionOf(accent, grounds, facts, text) {
   const shown = colour => readable(colour, grounds, WORDS)
   const clear = colour => facts.every(fact => apart(colour, fact, CLEAR) && deltaE(colour, fact) >= CLEAR.deltaE)
   const first = shown(accent)
@@ -205,7 +222,41 @@ export function actionOf(accent, grounds, dark, text) {
     const inked = shown(mix(text, accent, t))
     if (clear(inked)) return inked
   }
-  return shown(text)
+  // The theme's ink may itself be a fact colour's hue: then it is the ink with next to no chroma, taken further from the
+  // ground until its lightness tells it from the fact colours too.
+  const grey = fromOklch({ ...oklch(text), C: Math.min(oklch(text).C, CLEAR.neutral / 2) })
+  for (let ratio = WORDS; ratio < 21; ratio += 0.5) {
+    const inked = readable(grey, grounds, ratio)
+    if (clear(inked)) return inked
+  }
+  return readable(grey, grounds, 21)
+}
+
+/** A fill of `colour` over `panel` at up to `share`, as strong as it can be while every ink still reads on it. */
+function fillUnder(inks, panel, colour, share) {
+  for (let t = share; t > 0; t -= 0.02) {
+    const fill = mix(panel, colour, t)
+    if ([inks].flat().every(ink => contrast(ink, fill) >= WORDS)) return fill
+  }
+  return panel
+}
+
+/**
+ * The fact colours of one mode on this theme's grounds: the host's amber, red and green for a ground of this
+ * lightness, made readable on it. Their fills are tints that their inks and the body text read on.
+ */
+function factTokens(grounds, panel, text, dark) {
+  // Amber, red and green: the host's values for a ground of this lightness, readable on these grounds.
+  const tokens = {}
+  for (const [fact, name] of [['caution', '--omne-caution-ink'], ['danger', '--omne-danger-ink'], ['good', '--omne-good-ink']]) {
+    const ink = readable(parseColour(BUILT_IN_COLOURS[name][dark ? 1 : 0]), grounds, WORDS)
+    tokens[`--omne-${fact}-ink`] = hexOf(ink)
+    tokens[`--omne-${fact}-line`] = hexOf(ink)
+    tokens[`--omne-${fact}-fill`] = hexOf(fillUnder([ink, text], panel, ink, dark ? 0.18 : 0.12))
+  }
+  const danger = parseColour(tokens['--omne-danger-ink'])
+  tokens['--omne-danger-foreground'] = hexOf([WHITE, BLACK, grounds[0]].reduce((best, c) => (contrast(c, danger) > contrast(best, danger) ? c : best)))
+  return tokens
 }
 
 /** One mode's tokens, before they are paired: every value a colour string. */
@@ -219,11 +270,12 @@ function modeTokens(p) {
   const text = readable(solid(p.text), grounds, WORDS)
   const muted = readable(solid(p.muted), grounds, MUTED)
   const faint = readable(mix(muted, ground, 0.3), grounds, WORDS)
+  const facts = factTokens(grounds, panel, text, dark)
   // Actions read on every ground, and the ink on an action's fill (white on light pages, the ground on dark) reads on it.
-  const accent = actionOf(solid(p.accent), [...grounds, dark ? ground : WHITE], dark, text)
+  const accent = actionOf(solid(p.accent), [...grounds, dark ? ground : WHITE], FACT_INKS.map(name => parseColour(facts[name])), text)
   // The ink on an accent fill: whichever of white, the page ground and the body text reads best on it.
   const ink = [WHITE, ground, text].reduce((best, c) => (contrast(c, accent) > contrast(best, accent) ? c : best))
-  const tint = mix(panel, accent, dark ? 0.2 : 0.14)
+  const tint = fillUnder(text, panel, accent, dark ? 0.2 : 0.14)
   const theme = solid(p.accent)
   return {
     '--omne-surface-page': hexOf(ground),
@@ -233,7 +285,7 @@ function modeTokens(p) {
     '--omne-surface-field': hexOf(dark ? mix(panel, text, 0.05) : panel),
     '--omne-hover': hexOf(mix(panel, text, 0.07)),
     '--omne-press': hexOf(mix(panel, text, 0.12)),
-    '--omne-selected': hexOf(mix(panel, accent, dark ? 0.24 : 0.18)),
+    '--omne-selected': hexOf(fillUnder(text, panel, accent, dark ? 0.24 : 0.18)),
     '--omne-accent': hexOf(accent),
     '--omne-accent-hover': hexOf(mix(accent, text, 0.14)),
     '--omne-accent-press': hexOf(mix(accent, text, 0.26)),
@@ -248,12 +300,13 @@ function modeTokens(p) {
     '--omne-info-ink': hexOf(accent),
     '--omne-info-fill': hexOf(tint),
     '--omne-info-line': hexOf(accent),
-    '--omne-bubble-user': hexOf(mix(panel, theme, dark ? 0.22 : 0.12)),
+    '--omne-bubble-user': hexOf(fillUnder(text, panel, theme, dark ? 0.22 : 0.12)),
     '--omne-bubble-assistant': alphaOf(panel, 0.88),
     '--omne-bubble-ink': hexOf(text),
     '--omne-tooltip': hexOf(text),
     '--omne-tooltip-ink': hexOf(ground),
     '--omne-selection': alphaOf(accent, 0.3),
+    ...facts,
   }
 }
 
@@ -267,15 +320,17 @@ function sidePalette(p) {
   const panel = over(p.panel, p.background)
   const dark = luminance(panel) < 0.2
   const band = mix(panel, p.accent, dark ? 0.16 : 0.09)
-  return { ...p, background: band, panel: band, panelAlt: mix(band, p.accent, dark ? 0.1 : 0.07) }
+  return settled({ ...p, background: band, panel: band, panelAlt: mix(band, p.accent, dark ? 0.1 : 0.07) })
 }
 
-// The tokens the sidebar sets for its own subtree: its surfaces, inks, lines and the accent on its ground.
+// The tokens the sidebar sets for its own subtree: its surfaces, inks, lines, the accent and the fact colours on its ground.
 const SIDE_TOKENS = [
   '--omne-surface-panel', '--omne-surface-panel-soft', '--omne-surface-field', '--omne-surface-overlay',
   '--omne-ink-primary', '--omne-ink-muted', '--omne-ink-faint', '--omne-hover', '--omne-press', '--omne-selected',
   '--omne-line-subtle', '--omne-line', '--omne-line-focus', '--omne-accent', '--omne-accent-hover', '--omne-accent-press',
   '--omne-accent-tint', '--omne-accent-ink',
+  ...['caution', 'danger', 'good'].flatMap(fact => ['ink', 'line', 'fill'].map(kind => `--omne-${fact}-${kind}`)),
+  '--omne-danger-foreground',
 ]
 
 // The most the sidebar picture covers the band, at its foot (scripts/lib/dream_art.py: up to 55 %).

@@ -6,7 +6,7 @@
   },
   "converter": {
     "by": "scripts/import-dream-skin.mjs",
-    "revision": 3
+    "revision": 4
   },
   "artwork": {
     "licence": "MIT",

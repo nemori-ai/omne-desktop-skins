@@ -28,6 +28,7 @@ import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkSkin } from './lib/check-skin.mjs'
 import { membersOf, sceneOf, skinName } from './lib/dream-palette.mjs'
+import { legibilityFaults } from './lib/legibility.mjs'
 import { find, lineOf, wishesOf } from './lib/catalogue.mjs'
 import { licenceOf } from './lib/licences.mjs'
 import { dataFault, manifestFaults } from './lib/rules.mjs'
@@ -41,7 +42,7 @@ const TEMPLATE = readFileSync(join(ROOT, 'templates', 'dream', 'draw', 'dream.js
 
 const INDEX = join(ROOT, 'sources', 'dreamskin-community.json')
 // The revision of the mapping and drawings a skin was converted with; a skin of an older one is converted again.
-const REVISION = 3
+const REVISION = 4
 const CONVERTER = { by: 'scripts/import-dream-skin.mjs', revision: REVISION }
 
 /** A theme that cannot be turned into a skin: the batch reports it and goes on, a single run stops on it. */
@@ -328,7 +329,7 @@ async function convertBatch(targets, options) {
   if (failed.length > 0) process.exitCode = 1
 }
 
-/** Every community theme's palette through the mapping and the host's rules, without downloading a picture. */
+/** Every community theme's palette through the mapping, the host's rules and the colour checks, without a picture. */
 async function checkCatalogue() {
   const all = await catalogue()
   const faulty = []
@@ -339,6 +340,7 @@ async function checkCatalogue() {
       const manifest = { schema: 1, name: skinName(t.slug, t.id), summary: t.name, kind: 'skin', client: { members } }
       const faults = [...manifestFaults(manifest).faults]
       for (const m of members) if (m.data !== undefined) faults.push(...[dataFault(m.point, m.key, m.data, contract)].flat().filter(Boolean))
+      faults.push(...legibilityFaults(members, contract))
       if (faults.length > 0) faulty.push(`${t.id} ${t.name}: ${faults.join('; ')}`)
     } catch (error) {
       faulty.push(`${t.id} ${t.name}: ${error.message}`)

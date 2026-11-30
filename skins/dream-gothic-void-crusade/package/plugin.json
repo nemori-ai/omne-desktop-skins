@@ -16,27 +16,37 @@
           "--omne-surface-field": "light-dark(#fefdfc, #22201d)",
           "--omne-hover": "light-dark(#efeeec, #262421)",
           "--omne-press": "light-dark(#e4e2e2, #312f2b)",
-          "--omne-selected": "light-dark(#dcd9d6, #4b4741)",
-          "--omne-accent": "light-dark(#41372a, #f1e7d2)",
-          "--omne-accent-hover": "light-dark(#3c3329, #f2e8d3)",
-          "--omne-accent-press": "light-dark(#393028, #f2e8d3)",
-          "--omne-accent-tint": "light-dark(#e3e1de, #433f39)",
+          "--omne-selected": "light-dark(#dcd9d6, #4c4841)",
+          "--omne-accent": "light-dark(#41372a, #f2e9d5)",
+          "--omne-accent-hover": "light-dark(#3c3329, #f2e9d5)",
+          "--omne-accent-press": "light-dark(#393028, #f2e9d5)",
+          "--omne-accent-tint": "light-dark(#e3e1de, #433f3a)",
           "--omne-accent-ink": "light-dark(#ffffff, #0d0d0e)",
           "--omne-ink-primary": "light-dark(#221e22, #f3ead7)",
           "--omne-ink-muted": "light-dark(#5f5854, #b5a386)",
           "--omne-ink-faint": "light-dark(#6e6966, #928675)",
           "--omne-line-subtle": "light-dark(#dcd4c5, #413823)",
           "--omne-line": "light-dark(#b2adaa, #595144)",
-          "--omne-line-focus": "light-dark(#41372a, #f1e7d2)",
-          "--omne-info-ink": "light-dark(#41372a, #f1e7d2)",
-          "--omne-info-fill": "light-dark(#e3e1de, #433f39)",
-          "--omne-info-line": "light-dark(#41372a, #f1e7d2)",
+          "--omne-line-focus": "light-dark(#41372a, #f2e9d5)",
+          "--omne-info-ink": "light-dark(#41372a, #f2e9d5)",
+          "--omne-info-fill": "light-dark(#e3e1de, #433f3a)",
+          "--omne-info-line": "light-dark(#41372a, #f2e9d5)",
           "--omne-bubble-user": "light-dark(#f0ece5, #3e3523)",
           "--omne-bubble-assistant": "light-dark(rgb(254 253 252 / 88%), rgb(23 21 19 / 88%))",
           "--omne-bubble-ink": "light-dark(#221e22, #f3ead7)",
           "--omne-tooltip": "light-dark(#221e22, #f3ead7)",
           "--omne-tooltip-ink": "light-dark(#f6f4f0, #0d0d0e)",
-          "--omne-selection": "light-dark(rgb(65 55 42 / 30%), rgb(241 231 210 / 30%))",
+          "--omne-selection": "light-dark(rgb(65 55 42 / 30%), rgb(242 233 213 / 30%))",
+          "--omne-caution-ink": "light-dark(#79562a, #dfbf87)",
+          "--omne-caution-line": "light-dark(#79562a, #dfbf87)",
+          "--omne-caution-fill": "light-dark(#eee9e3, #3b3428)",
+          "--omne-danger-ink": "light-dark(#963f36, #e1a094)",
+          "--omne-danger-line": "light-dark(#963f36, #e1a094)",
+          "--omne-danger-fill": "light-dark(#f1e6e4, #3b2e2a)",
+          "--omne-good-ink": "light-dark(#3e6149, #a4c39f)",
+          "--omne-good-line": "light-dark(#3e6149, #a4c39f)",
+          "--omne-good-fill": "light-dark(#e7eae6, #30342c)",
+          "--omne-danger-foreground": "light-dark(#ffffff, #000000)",
           "--omne-elevation-raised": "0 0 0 1px light-dark(#dcd4c5, #413823), 0 8px 24px rgb(0 0 0 / 16%)",
           "--omne-elevation-overlay": "0 0 0 1px light-dark(#dcd4c5, #413823), 0 12px 32px rgb(0 0 0 / 24%)",
           "--omne-radius-control": "calc(var(--omne-size) * 10px)",
@@ -57,15 +67,25 @@
           "--omne-ink-faint": "light-dark(#6b6662, #ada494)",
           "--omne-hover": "light-dark(#e5e2dd, #41392b)",
           "--omne-press": "light-dark(#dad7d2, #4a4335)",
-          "--omne-selected": "light-dark(#d3cfc8, #615949)",
+          "--omne-selected": "light-dark(#d3cfc8, #61594a)",
           "--omne-line-subtle": "light-dark(#dad2c1, #5d4e2f)",
           "--omne-line": "light-dark(#afaaa5, #766c5b)",
-          "--omne-line-focus": "light-dark(#41372a, #f1e7d2)",
-          "--omne-accent": "light-dark(#41372a, #f1e7d2)",
-          "--omne-accent-hover": "light-dark(#3c3329, #f2e8d3)",
-          "--omne-accent-press": "light-dark(#393028, #f2e8d3)",
-          "--omne-accent-tint": "light-dark(#dad6d0, #595142)",
-          "--omne-accent-ink": "light-dark(#ffffff, #332c1e)"
+          "--omne-line-focus": "light-dark(#41372a, #f2e9d5)",
+          "--omne-accent": "light-dark(#41372a, #f2e9d5)",
+          "--omne-accent-hover": "light-dark(#3c3329, #f2e9d5)",
+          "--omne-accent-press": "light-dark(#393028, #f2e9d5)",
+          "--omne-accent-tint": "light-dark(#dad6d0, #595243)",
+          "--omne-accent-ink": "light-dark(#ffffff, #332c1e)",
+          "--omne-caution-ink": "light-dark(#79562a, #dfbf87)",
+          "--omne-caution-line": "light-dark(#79562a, #dfbf87)",
+          "--omne-caution-fill": "light-dark(#e5ded3, #524631)",
+          "--omne-danger-ink": "light-dark(#963f36, #e1a094)",
+          "--omne-danger-line": "light-dark(#963f36, #e1a094)",
+          "--omne-danger-fill": "light-dark(#e8dbd5, #4f3f31)",
+          "--omne-good-ink": "light-dark(#3e6149, #a4c39f)",
+          "--omne-good-line": "light-dark(#3e6149, #a4c39f)",
+          "--omne-good-fill": "light-dark(#dedfd7, #484736)",
+          "--omne-danger-foreground": "light-dark(#ffffff, #000000)"
         }
       },
       {
@@ -106,8 +126,8 @@
         "key": "shell.sidebar.nav.row",
         "data": {
           "selected": {
-            "background": "light-dark(#dad6d0, #595142)",
-            "box-shadow": "inset 3px 0 0 light-dark(#41372a, #f1e7d2)",
+            "background": "light-dark(#dad6d0, #595243)",
+            "box-shadow": "inset 3px 0 0 light-dark(#41372a, #f2e9d5)",
             "color": "light-dark(#221e22, #f3ead7)"
           }
         }
@@ -117,8 +137,8 @@
         "key": "session.list.item",
         "data": {
           "selected": {
-            "background": "light-dark(#dad6d0, #595142)",
-            "box-shadow": "inset 3px 0 0 light-dark(#41372a, #f1e7d2)",
+            "background": "light-dark(#dad6d0, #595243)",
+            "box-shadow": "inset 3px 0 0 light-dark(#41372a, #f2e9d5)",
             "color": "light-dark(#221e22, #f3ead7)"
           }
         }
@@ -128,13 +148,13 @@
         "key": "session.list.new",
         "data": {
           "base": {
-            "background": "light-dark(#41372a, #f1e7d2)",
+            "background": "light-dark(#41372a, #f2e9d5)",
             "color": "light-dark(#ffffff, #332c1e)",
             "border-radius": "999px",
             "box-shadow": "0 2px 8px light-dark(rgb(136 112 61 / 30%), rgb(200 165 90 / 30%))"
           },
           "hover": {
-            "background": "light-dark(#3c3329, #f2e8d3)"
+            "background": "light-dark(#3c3329, #f2e9d5)"
           }
         }
       },
