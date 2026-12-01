@@ -178,12 +178,6 @@
         "export": "backdrop"
       },
       {
-        "point": "shell.part-render",
-        "key": "session.companion.figure",
-        "module": "draw/dream.js",
-        "export": "companion"
-      },
-      {
         "point": "shell.piece",
         "key": "figure",
         "module": "draw/dream.js",

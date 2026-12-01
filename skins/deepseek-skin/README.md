@@ -13,7 +13,6 @@ DeepSeek 鲸鱼娘女仆主题。素材来自 [dsh-deep-whale](https://github.co
 | 对话头 `session.header` | `shell.part-style` | 半透明玻璃底 + 金线 |
 | 对话页背景 `session.backdrop` | `shell.part-render` | 宫殿大厅（亮=白昼、暗=夜晚，淡入淡出），两位鲸鱼娘女仆站在两侧；打开会话时女仆退到页边、阅读栏加一层纱 |
 | Agent 的形 `shell.piece` `figure` | 画法 | Q 版鲸鱼娘：闲着开心、干活认真（轻轻上下浮动）、后台犯困 |
-| 随身入口 `session.companion.figure` | `shell.part-render` | 同一张 Q 版脸，拖动 / 展开时微微抬起 |
 
 尊重「减少动态效果」：系统打开它时不浮动。
 

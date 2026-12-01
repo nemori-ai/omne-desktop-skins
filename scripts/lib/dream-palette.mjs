@@ -295,7 +295,7 @@ const pairTokens = (l, d, names = Object.keys(l)) => Object.fromEntries(names.ma
  * The members of the skin for a theme. They cover what deepseek-skin covers, the most complete skin here: the app's
  * tokens, the sidebar as a band of the theme with the picture at its foot and a scrim under the words there, the selected
  * rows and the new-session button, the glass of the header and composer, the backdrop, and the figure of the agent (in the
- * sidebar's home and as the floating companion) as a medallion cut from the picture.
+ * sidebar's home) as a medallion cut from the picture; the floating companion keeps the host's motes.
  */
 export function membersOf(theme, { fallbackAccent, module = 'draw/dream.js', sidebarArt = 'art/sidebar.webp' } = {}) {
   const { light, dark } = palettesOf(theme, fallbackAccent)
@@ -390,7 +390,6 @@ export function membersOf(theme, { fallbackAccent, module = 'draw/dream.js', sid
       data: { base: { 'border-radius': '999px', 'box-shadow': `0 0 0 2px ${edge(0.35)}` } },
     },
     { point: 'shell.part-render', key: 'session.backdrop', module, export: 'backdrop' },
-    { point: 'shell.part-render', key: 'session.companion.figure', module, export: 'companion' },
     { point: 'shell.piece', key: 'figure', module, export: 'figure' },
   ]
 }
