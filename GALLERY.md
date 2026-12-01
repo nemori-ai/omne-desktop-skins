@@ -18,6 +18,10 @@ The plugin adds **Dream 皮肤商城** to **资产 → 皮肤** without replacin
 
 The plugin needs `assets.category` with module support, client ports for `assets/v1`, `identity/v1` and dynamic plugin protocols, and the server `web` and `storage` ports. Older host builds without these capabilities are not supported. Check the desktop verification record before treating a given host version as supported.
 
+The host runs the plugin's server code in its guest sandbox (omne-harness-lite since `be853e766`, 2026-11-29). The sandbox is QuickJS, not Node: a module can import only files of the package, by a relative path, and it has no Node modules and no `Buffer` or `process`. So the server code uses web-platform APIs only: `Uint8Array`, `TextEncoder` and `TextDecoder`, `crypto.subtle` for SHA-256, and `DecompressionStream('deflate-raw')` for ZIP entries. `tests/gallery-server.test.mjs` fails when server code imports anything else or uses a Node global. Version 0.3.0 imported `node:crypto` and `node:zlib`, so hosts from that commit on refuse its server member: the gallery shows, but the `skin-gallery/v1` protocol is not in effect.
+
+One call into the sandbox has a time limit (30 seconds by default). On a host at `4e254a89d`, `prepare` for a 5.5 MB official package took about 15 seconds end to end, download included. A package much larger than that can pass the limit; the call then ends without a result, and the gallery shows an error.
+
 ## Catalogue and artwork
 
 - Repository presets come from all entries in `sources/codex-dream-skin.json`. Their pinned build, source, author and credits are carried into the plugin. The separate `deepseek-skin` and legacy skin workflows are unchanged.
