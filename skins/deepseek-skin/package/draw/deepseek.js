@@ -297,14 +297,3 @@ export const figure = ({ React, files }) => {
     return React.createElement(Chibi, { src, size: subject.size ?? 48, busy, lifted: subject.hover === true })
   }
 }
-
-/** session.companion.figure: the floating companion, the same face, a little larger and lifted while carried. */
-export const companion = ({ React, files }) => {
-  const Chibi = chibiOf(React)
-  return ({ part, props, builtIn }) => {
-    const src = files?.url(moodArt(props?.doing))
-    if (src === undefined) return builtIn()
-    const busy = props.doing !== 'idle' && props.doing !== 'background'
-    return React.createElement(Chibi, { part, src, size: 56, busy, lifted: props.dragging || props.unfolded })
-  }
-}

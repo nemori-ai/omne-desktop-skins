@@ -65,7 +65,7 @@ def main() -> None:
     save(fit_height(rgba("maid-atelier-maid-left-v5.webp").crop(rgba("maid-atelier-maid-left-v5.webp").getbbox()), 1500), "maid-left.webp")
     save(fit_height(rgba("maid-atelier-maid-right-v7.webp").crop(rgba("maid-atelier-maid-right-v7.webp").getbbox()), 1500), "maid-right.webp")
 
-    # The chibi faces of the agent's figure and the companion, one per mood. Shown at 28-64px; 192 is 3x.
+    # The chibi faces of the agent's figure, one per mood. Shown at 28-64px; 192 is 3x.
     save(fit_box(rgba("icons/delighted-cutout.png"), 192), "chibi-delighted.webp", 88)
     save(fit_box(rgba("icons/determined-cutout.png"), 192), "chibi-determined.webp", 88)
     save(fit_box(rgba("icons/sleepy-cutout.png"), 192), "chibi-sleepy.webp", 88)
