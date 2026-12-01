@@ -1,15 +1,10 @@
+import { ask } from './ask.js'
 import { facetsOf } from './catalogue.js'
+
+export { ask }
 
 const MAX_IMAGE = 32 * 1024 * 1024
 export const COLORS = { red: '红', orange: '橘', yellow: '黄', green: '绿', cyan: '青', blue: '蓝', purple: '紫', pink: '粉', neutral: '黑白灰' }
-
-export async function ask(port, operation, body) {
-  const answer = await port[operation](body)
-  if (answer?.outcome !== 'succeeded') throw new Error(answer?.body?.message ?? `DreamSkin 服务暂不可用（${answer?.outcome ?? '未收到结果'}）`)
-  const payload = JSON.parse(answer.body.json)
-  if (payload.error) throw new Error(payload.error.message ?? payload.error.code ?? 'DreamSkin 服务失败')
-  return payload
-}
 
 export const facets = item => item.preset ? facetsOf({ ...item, displayMeta: { colors: item.palette, appearance: item.appearance } }) : facetsOf(item)
 

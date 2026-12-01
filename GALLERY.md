@@ -4,7 +4,7 @@ The plugin adds **Dream 皮肤商城** to **资产 → 皮肤** without replacin
 
 ## 运行前置条件 / Prerequisites
 
-- Minimum verified host: `omne-harness-lite` checkout `e6af9faa5`, OMNE Desktop `0.0.0` local test build. Newer hosts need re-running the desktop regression below.
+- Minimum verified host: `omne-harness-lite` checkout `d6fa27c727`, OMNE Desktop `0.0.0` local test build. It has the `assets.category` slot on the skin page (#1900) and the skin page as a table (#1878), which the desktop test reads. Newer hosts need re-running the desktop regression below.
 - Client: `assets.category` keyed point open to plugin modules; client ports `assets/v1` (rev 4), `identity/v1` and plugin-declared protocols. Server: `access.protocols`, the `web` port and the `storage` port (thumbnail cache).
 - Build machine: Node 20+. Preset artwork comes from `npm run art` (Git, Python 3, Pillow). End users need none of these.
 
@@ -51,7 +51,9 @@ The current host upload does not accept an atomic “create only if absent” fl
 
 ### Verified baseline
 
-- Host checkout `e6af9faa5` (OMNE Desktop `0.0.0` local test build), isolated desktop test passed on 2026-11-29. It used both repository presets and `arknights-duanwu` from the live community directory. Checked:
+- Host checkout `d6fa27c727` (OMNE Desktop `0.0.0` local test build), isolated desktop test passed on 2026-12-01. It used both repository presets and `arknights-duanwu` from the live community directory (1,005 community versions in the snapshot). Checked:
+  - the gallery mounts before its own protocol reaches the client; its first calls answer `unavailable` without sending, and the gallery asks again until the protocol is there, so the directory syncs without pressing retry;
+  - the skin page as the host draws it: the `在用的皮肤` radio group, each look named by its title, the worn one checked;
   - the gallery is open by default and cards show real pictures without opening a preview;
   - a thumbnail is read back from plugin storage after a reload and not fetched again, and the catalogue comes from the kept snapshot;
   - leaving the category and coming back redraws the gallery at once, with the search kept and no catalogue request;
@@ -60,5 +62,5 @@ The current host upload does not accept an atomic “create only if absent” fl
   - a refused refresh keeps the catalogue on show, then retry succeeds;
   - plugin disable, re-enable and uninstall; device restart with the chosen skin kept; native skin removal.
   No live tenant was used.
-- `npm run check`: 58 tests passed; all three existing skins validated. JavaScript syntax and `git diff --check` passed.
+- `npm run check`, 2026-12-01: 79 tests passed; all three existing skins validated.
 - `gallery:audit`, 2026-11-29 UTC: both repository presets; 1,001 unique official community versions over 21 pages, 0 missing. Installation policy: 562 open, 44 non-commercial, 76 explicitly personal, 307 licence not accepted for installation and 12 legacy-format preview-only. This is an observation, not a pinned count. Sorted-ID SHA-256: `e30e23d23d659f5190c5dcfb29dae45e1ab7eefb2bcc78029d1ccf07cb55cc8c`.
