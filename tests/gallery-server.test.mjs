@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createHash } from 'node:crypto'
 import { deflateRawSync } from 'node:zlib'
+import { readdir, readFile } from 'node:fs/promises'
 import { API, createGalleryServer, forgetSnapshot, protocol, unpackZip } from '../gallery/server/protocol.js'
+import { fromBase64, inflateRaw, sha256Hex, toBase64 } from '../gallery/server/bytes.js'
 
 const id = 'ver_0123456789abcdef'
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
@@ -91,13 +93,18 @@ test('prepare rejects changed package bytes, file digest, missing coverage and o
   const f = fixture({metaChange:m=>{m.applyCompatible=false}})
   await assert.rejects(f.server.prepare({id}),{code:'preview-only'}); assert.equal(f.calls.length,1)
 })
-test('ZIP rejects traversal, duplicate files, truncation and oversized expansion', () => {
-  assert.throws(()=>unpackZip(zipOf([['../outside','x']])),{code:'unsafe-package'})
-  assert.throws(()=>unpackZip(zipOf([['a','x'],['a','y']])),{code:'unsafe-package'})
-  assert.throws(()=>unpackZip(Buffer.from('bad')),{code:'invalid-package'})
+test('ZIP rejects traversal, duplicate files, truncation and oversized expansion', async () => {
+  await assert.rejects(unpackZip(zipOf([['../outside','x']])),{code:'unsafe-package'})
+  await assert.rejects(unpackZip(zipOf([['a','x'],['a','y']])),{code:'unsafe-package'})
+  await assert.rejects(unpackZip(Buffer.from('bad')),{code:'invalid-package'})
   const zip = zipOf([['a','x']]), directory = zip.readUInt32LE(zip.length-6)
   zip.writeUInt32LE(65*1024*1024,directory+24)
-  assert.throws(()=>unpackZip(zip),{code:'too-large'})
+  await assert.rejects(unpackZip(zip),{code:'too-large'})
+})
+test('ZIP reads a deflated entry back byte for byte', async () => {
+  const content = 'a theme '.repeat(4096)
+  const files = await unpackZip(zipOf([['theme.css', content]]))
+  assert.equal(new TextDecoder().decode(files.get('theme.css')), content)
 })
 test('web failure, truncation and redirects are explicit errors', async () => {
   for (const [value,code] of [[{outcome:'unavailable'},'source-unavailable'],[{outcome:'done',value:{finalUrl:'https://evil.test'}},'unexpected-redirect'],[{outcome:'done',value:{finalUrl:`${API}?limit=48&offset=0`,truncated:true,text:'{}'}},'truncated-source']]) {
@@ -214,4 +221,49 @@ test('a catalogue that changes during a scan, or a bad part, is an error and the
   assert.equal(kept.version, good.version)
   await assert.rejects(createGalleryServer(undefined, storage).snapshot({ part: '9' }), { code: 'invalid-part' })
   forgetSnapshot()
+})
+
+// The host runs a plugin's server code in its guest sandbox (QuickJS, not Node): it imports only files of the plugin,
+// by a relative path, and it has no Node modules or globals. Mirrors resolveIn in omne-harness-lite
+// packages/execution/execution-environment-program/src/guest-worker.ts.
+test('the server code runs in the host sandbox: relative imports of the package only, no Node modules or globals', async () => {
+  const dir = new URL('../gallery/server/', import.meta.url)
+  // scripts/build-gallery.mjs copies this one file into the package and points the import at the copy.
+  const mapped = new Set(['../../scripts/lib/licences.mjs'])
+  // The server loads these too, so they keep the same rules; the build copies them beside one another.
+  const files = [...(await readdir(dir)).map(name => new URL(name, dir)), ...[...mapped].map(path => new URL(path, dir))]
+  for (const file of files) {
+    const name = file.pathname.split('/').at(-1)
+    const source = await readFile(file, 'utf8')
+    for (const [, from, dynamic] of source.matchAll(/\bfrom\s+['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gu)) {
+      const specifier = from ?? dynamic
+      assert.ok(/^\.\.?\//u.test(specifier), `${name} imports ${specifier}: only a relative path of the package loads`)
+      if (!mapped.has(specifier)) {
+        const target = new URL(specifier, file).pathname
+        assert.ok(target.startsWith(new URL('../gallery/', import.meta.url).pathname), `${name} imports ${specifier}: outside the package`)
+      }
+    }
+    const code = source.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
+    for (const node of ['Buffer', 'process', 'require', '__dirname', '__filename', 'setImmediate'])
+      assert.ok(!new RegExp(`\\b${node}\\b`, 'u').test(code), `${name} uses ${node}, which the sandbox does not have`)
+  }
+})
+
+test('base64 reads and writes what Buffer does, and refuses what is not base64 of whole bytes', () => {
+  for (let length = 0; length < 300; length++) {
+    const bytes = Buffer.from(Array.from({ length }, (_, i) => (i * 37 + length) & 255))
+    const text = bytes.toString('base64')
+    assert.equal(toBase64(bytes), text)
+    assert.deepEqual(Buffer.from(fromBase64(text)), bytes)
+  }
+  for (const bad of ['a', 'ab=c', '!!!!', 'é===', 'abc', 42]) assert.equal(fromBase64(bad), undefined)
+})
+test('sha256Hex is the SHA-256 Node computes', async () => {
+  const bytes = Buffer.from('omne desktop skins')
+  assert.equal(await sha256Hex(bytes), digest(bytes))
+})
+test('inflateRaw stops at its limit instead of growing without bound', async () => {
+  const packed = deflateRawSync(Buffer.alloc(100_000, 7))
+  assert.equal((await inflateRaw(packed, 100_000)).length, 100_000)
+  await assert.rejects(inflateRaw(packed, 99_999), RangeError)
 })

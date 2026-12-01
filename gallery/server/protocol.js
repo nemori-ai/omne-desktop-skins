@@ -1,8 +1,7 @@
 import { galleryUseOf } from '../../scripts/lib/licences.mjs'
 // The server does not install assets, execute theme CSS, or run external programs.
 // It lends public Dream metadata and verified picture bytes to the Gallery client.
-import { createHash } from 'node:crypto'
-import { inflateRawSync } from 'node:zlib'
+import { ascii, fromBase64, inflateRaw, sameBytes, sha256Hex, toBase64, u16, u32, utf8, utf8Bytes, viewOf } from './bytes.js'
 
 export const API = 'https://api.dreamskin.cc/v1/themes'
 const MAX_PACKAGE = 32 * 1024 * 1024
@@ -31,10 +30,9 @@ function chunk(id, offset = 0) {
   if (!value || value.until < Date.now()) { prepared.delete(id); fail('cache-miss', 'Prepare this Dream version again; its picture cache expired.') }
   if (!Number.isSafeInteger(offset) || offset < 0 || offset >= value.bytes.length) fail('invalid-offset', 'The picture offset is outside its bytes.')
   const next = Math.min(value.bytes.length, offset + CHUNK)
-  return { bytes: value.bytes.subarray(offset, next).toString('base64'), total: value.bytes.length, next: next === value.bytes.length ? null : next }
+  return { bytes: toBase64(value.bytes.subarray(offset, next)), total: value.bytes.length, next: next === value.bytes.length ? null : next }
 }
 const ID = /^ver_[a-z0-9]{8,64}$/u
-const sha = bytes => createHash('sha256').update(bytes).digest('hex')
 
 export class GalleryError extends Error {
   constructor(code, message) { super(message); this.code = code }
@@ -48,36 +46,36 @@ const versionId = id => {
 const pathSafe = name => typeof name === 'string' && name.length > 0 && !name.includes('\\') && !name.includes('\0') && !name.includes(':') && name.split('/').every(p => p !== '' && p !== '.' && p !== '..')
 
 /** Read regular files only, bounded before inflation. Nothing is written to disk. */
-export function unpackZip(input) {
-  const zip = Buffer.from(input)
+export async function unpackZip(input) {
+  const zip = viewOf(input)
   if (zip.length > MAX_PACKAGE) fail('too-large', 'The package exceeds 32 MiB.')
   let end = -1
   for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
-    if (zip.readUInt32LE(i) === 0x06054b50 && i + 22 + zip.readUInt16LE(i + 20) === zip.length) { end = i; break }
+    if (u32(zip, i) === 0x06054b50 && i + 22 + u16(zip, i + 20) === zip.length) { end = i; break }
   }
   if (end < 0) fail('invalid-package', 'The package has no ZIP directory.')
-  const count = zip.readUInt16LE(end + 10)
-  const size = zip.readUInt32LE(end + 12)
-  const start = zip.readUInt32LE(end + 16)
-  if (zip.readUInt16LE(end + 4) !== 0 || zip.readUInt16LE(end + 6) !== 0 || zip.readUInt16LE(end + 8) !== count || count === 0xffff || start + size !== end || count > MAX_FILES)
+  const count = u16(zip, end + 10)
+  const size = u32(zip, end + 12)
+  const start = u32(zip, end + 16)
+  if (u16(zip, end + 4) !== 0 || u16(zip, end + 6) !== 0 || u16(zip, end + 8) !== count || count === 0xffff || start + size !== end || count > MAX_FILES)
     fail('invalid-package', 'Split, ZIP64, or oversized ZIP directories are not supported.')
   const files = new Map()
   const seen = new Set()
   let cursor = start
   let total = 0
   for (let n = 0; n < count; n++) {
-    if (cursor + 46 > end || zip.readUInt32LE(cursor) !== 0x02014b50) fail('invalid-package', 'Invalid ZIP entry.')
-    const flags = zip.readUInt16LE(cursor + 8)
-    const method = zip.readUInt16LE(cursor + 10)
-    const compressed = zip.readUInt32LE(cursor + 20)
-    const expanded = zip.readUInt32LE(cursor + 24)
-    const length = zip.readUInt16LE(cursor + 28)
-    const extra = zip.readUInt16LE(cursor + 30)
-    const comment = zip.readUInt16LE(cursor + 32)
-    const local = zip.readUInt32LE(cursor + 42)
-    const mode = zip.readUInt32LE(cursor + 38) >>> 16
+    if (cursor + 46 > end || u32(zip, cursor) !== 0x02014b50) fail('invalid-package', 'Invalid ZIP entry.')
+    const flags = u16(zip, cursor + 8)
+    const method = u16(zip, cursor + 10)
+    const compressed = u32(zip, cursor + 20)
+    const expanded = u32(zip, cursor + 24)
+    const length = u16(zip, cursor + 28)
+    const extra = u16(zip, cursor + 30)
+    const comment = u16(zip, cursor + 32)
+    const local = u32(zip, cursor + 42)
+    const mode = u32(zip, cursor + 38) >>> 16
     if (cursor + 46 + length + extra + comment > end) fail('invalid-package', 'Truncated ZIP directory.')
-    const name = zip.subarray(cursor + 46, cursor + 46 + length).toString('utf8')
+    const name = utf8(zip.subarray(cursor + 46, cursor + 46 + length))
     cursor += 46 + length + extra + comment
     const directory = name.endsWith('/')
     const clean = directory ? name.slice(0, -1) : name
@@ -86,16 +84,16 @@ export function unpackZip(input) {
     seen.add(clean)
     total += expanded
     if (total > MAX_UNPACKED || expanded > MAX_UNPACKED) fail('too-large', 'The package expands beyond 64 MiB.')
-    if (local + 30 > start || zip.readUInt32LE(local) !== 0x04034b50) fail('invalid-package', 'Invalid ZIP local entry.')
-    const localNameLength = zip.readUInt16LE(local + 26)
-    const dataStart = local + 30 + localNameLength + zip.readUInt16LE(local + 28)
-    if (dataStart + compressed > start || zip.subarray(local + 30, local + 30 + localNameLength).toString('utf8') !== name || zip.readUInt16LE(local + 8) !== method)
+    if (local + 30 > start || u32(zip, local) !== 0x04034b50) fail('invalid-package', 'Invalid ZIP local entry.')
+    const localNameLength = u16(zip, local + 26)
+    const dataStart = local + 30 + localNameLength + u16(zip, local + 28)
+    if (dataStart + compressed > start || utf8(zip.subarray(local + 30, local + 30 + localNameLength)) !== name || u16(zip, local + 8) !== method)
       fail('invalid-package', 'ZIP local and central entries disagree.')
     if (directory) continue
     let bytes
     try {
       const data = zip.subarray(dataStart, dataStart + compressed)
-      bytes = method === 0 ? Buffer.from(data) : inflateRawSync(data, { maxOutputLength: MAX_UNPACKED })
+      bytes = method === 0 ? data.slice() : await inflateRaw(data, MAX_UNPACKED)
     } catch { fail('invalid-package', 'The ZIP data cannot be inflated safely.') }
     if (bytes.length !== expanded) fail('invalid-package', 'ZIP expanded size differs from its directory.')
     files.set(clean, bytes)
@@ -107,12 +105,13 @@ export function unpackZip(input) {
 function parse(text, label) {
   try { return JSON.parse(text) } catch { fail('invalid-source', `${label} is not JSON.`) }
 }
+const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
 function mimeOf(bytes) {
-  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) return 'image/png'
+  if (bytes.length >= 8 && sameBytes(bytes.subarray(0, 8), PNG)) return 'image/png'
   if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return 'image/jpeg'
-  if (bytes.length >= 12 && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') return 'image/webp'
-  if (bytes.length >= 6 && /^GIF8[79]a$/u.test(bytes.toString('ascii', 0, 6))) return 'image/gif'
-  if (bytes.length >= 12 && bytes.toString('ascii', 4, 8) === 'ftyp' && ['avif', 'avis'].includes(bytes.toString('ascii', 8, 12))) return 'image/avif'
+  if (bytes.length >= 12 && ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 12) === 'WEBP') return 'image/webp'
+  if (bytes.length >= 6 && /^GIF8[79]a$/u.test(ascii(bytes, 0, 6))) return 'image/gif'
+  if (bytes.length >= 12 && ascii(bytes, 4, 8) === 'ftyp' && ['avif', 'avis'].includes(ascii(bytes, 8, 12))) return 'image/avif'
   fail('unsupported-image', 'The theme image is not a supported raster image.')
 }
 
@@ -140,8 +139,8 @@ export function createGalleryServer(web, storage) {
     if (value.finalUrl !== url) fail('unexpected-redirect', 'DreamSkin redirected outside the requested resource.')
     if (binary) {
       if (!Number.isSafeInteger(value.bytes) || value.bytes < 0 || value.bytes > MAX_PACKAGE) fail('too-large', 'The package exceeds the download budget.')
-      const bytes = Buffer.from(value.data, 'base64')
-      if (bytes.length !== value.bytes) fail('invalid-source', 'The web port byte count differs.')
+      const bytes = fromBase64(value.data)
+      if (bytes === undefined || bytes.length !== value.bytes) fail('invalid-source', 'The web port byte count differs.')
       return bytes
     }
     if (value.truncated || typeof value.text !== 'string' || value.text.length > 2 * 1024 * 1024) fail('truncated-source', 'Dream metadata was truncated or oversized.')
@@ -162,7 +161,7 @@ export function createGalleryServer(web, storage) {
       }
     }
     const items = [...seen.values()]
-    return { items, total, syncedAt: Date.now(), version: sha(Buffer.from(JSON.stringify(items))).slice(0, 16) }
+    return { items, total, syncedAt: Date.now(), version: (await sha256Hex(utf8Bytes(JSON.stringify(items)))).slice(0, 16) }
   }
   async function remembered() {
     if (snapshotMemory || !storage) return snapshotMemory
@@ -210,8 +209,8 @@ export function createGalleryServer(web, storage) {
     async 'store-thumb'({ id, bytes }) {
       versionId(id)
       if (!storage) fail('unavailable', 'The host storage port is not available.')
-      const data = Buffer.from(String(bytes ?? ''), 'base64')
-      if (data.length === 0 || data.length > THUMB_MAX || data.toString('base64') !== bytes) fail('invalid-thumb', `A thumbnail is canonical base64 of at most ${THUMB_MAX} bytes.`)
+      const data = fromBase64(String(bytes ?? ''))
+      if (data === undefined || data.length === 0 || data.length > THUMB_MAX || toBase64(data) !== bytes) fail('invalid-thumb', `A thumbnail is canonical base64 of at most ${THUMB_MAX} bytes.`)
       if (mimeOf(data) !== 'image/webp') fail('invalid-thumb', 'A thumbnail must be WebP.')
       const answer = await storage.write({ key: thumbKey(id), data: bytes })
       if (answer?.outcome !== 'done') fail('storage-unavailable', `The thumbnail could not be kept (${answer?.outcome ?? 'no answer'}).`)
@@ -246,17 +245,17 @@ export function createGalleryServer(web, storage) {
       if (use === 'preview') fail('licence-unavailable', 'No compatible personal installation licence is declared for this version.')
       if (!Number.isSafeInteger(meta.packageBytes) || meta.packageBytes < 1 || meta.packageBytes > MAX_PACKAGE || !/^[a-f0-9]{64}$/u.test(meta.packageSha256)) fail('invalid-source', 'DreamSkin returned invalid package integrity metadata.')
       const bytes = await get(`${API}/${id}/download`, true)
-      if (bytes.length !== meta.packageBytes || sha(bytes) !== meta.packageSha256) fail('integrity', 'The package differs from the requested Dream version.')
-      const files = unpackZip(bytes)
+      if (bytes.length !== meta.packageBytes || (await sha256Hex(bytes)) !== meta.packageSha256) fail('integrity', 'The package differs from the requested Dream version.')
+      const files = await unpackZip(bytes)
       if (!files.has('manifest.json') || !files.has('theme.json')) fail('invalid-package', 'The package has no manifest.json or theme.json.')
-      const manifest = parse(files.get('manifest.json').toString('utf8'), 'Package manifest')
+      const manifest = parse(utf8(files.get('manifest.json')), 'Package manifest')
       if (!record(manifest) || !Array.isArray(manifest.files) || manifest.files.length > MAX_FILES) fail('invalid-package', 'The package manifest has no valid file list.')
       const listed = new Set()
       for (const entry of manifest.files) {
-        if (!record(entry) || !pathSafe(entry.path) || listed.has(entry.path) || !files.has(entry.path) || sha(files.get(entry.path)) !== entry.sha256) fail('integrity', 'A package file does not match its manifest.')
+        if (!record(entry) || !pathSafe(entry.path) || listed.has(entry.path) || !files.has(entry.path) || (await sha256Hex(files.get(entry.path))) !== entry.sha256) fail('integrity', 'A package file does not match its manifest.')
         listed.add(entry.path)
       }
-      const theme = parse(files.get('theme.json').toString('utf8'), 'Theme')
+      const theme = parse(utf8(files.get('theme.json')), 'Theme')
       if (!record(theme) || !pathSafe(theme.image) || !listed.has('theme.json') || !listed.has(theme.image)) fail('invalid-package', 'The manifest must cover the theme and its picture.')
       const picture = files.get(theme.image)
       const mime = mimeOf(picture)
@@ -273,7 +272,7 @@ export function createGalleryServer(web, storage) {
             derivedFrom: { catalogue: 'https://dreamskin.cc/gallery', version: id, package: `${API}/${id}/download`, sha256: meta.packageSha256 },
           },
           source: meta,
-          licenceFiles: Object.fromEntries([...files].filter(([name, content]) => /(?:^|\/)(?:licen[cs]e|notice|copyright)(?:[._-]|$)/iu.test(name) && content.length <= 64 * 1024).map(([name, content]) => [name, content.toString('utf8')])),
+          licenceFiles: Object.fromEntries([...files].filter(([name, content]) => /(?:^|\/)(?:licen[cs]e|notice|copyright)(?:[._-]|$)/iu.test(name) && content.length <= 64 * 1024).map(([name, content]) => [name, utf8(content)])),
           use: 'Converted on demand for the installing user. Respect the publisher’s declared licence; do not redistribute without the necessary rights.',
         },
       }
@@ -291,7 +290,7 @@ export function protocol() {
   const run = method => async (input, { ports }) => {
     try {
       const json = JSON.stringify(await createGalleryServer(ports.web, ports.storage)[method](input))
-      if (Buffer.byteLength(json) > 900 * 1024) fail('too-large', 'The result exceeds the wire budget; use a smaller catalogue page.')
+      if (utf8Bytes(json).length > 900 * 1024) fail('too-large', 'The result exceeds the wire budget; use a smaller catalogue page.')
       return { outcome: 'succeeded', body: { json } }
     }
     catch (error) {
